@@ -41,8 +41,11 @@ sealed class Route(val path: String) {
 
     data object Guide : Route("guide")
 
-    /** The gong timer's schedules. */
+    /** The gong page: the play button, with the timetable behind its menu. */
     data object Gong : Route("gong")
+
+    /** The gong schedules and presets, in full. */
+    data object GongSchedules : Route("gong_schedules")
 
     /** One gong schedule, opened for editing. */
     data object GongEditor : Route("gong/{scheduleId}") {

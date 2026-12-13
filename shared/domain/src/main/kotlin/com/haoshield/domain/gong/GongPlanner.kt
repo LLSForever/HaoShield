@@ -32,7 +32,45 @@ data class GongSitting(
     val end: Instant,
 ) {
     val key: String get() = "$scheduleId@${start.toEpochMilli()}"
+
+    /** Whether this is a sitting someone started by hand rather than one from the timetable. */
+    val isExtra: Boolean get() = timeId == GongExtraSitting.TIME_ID
 }
+
+/**
+ * A sitting started by hand with the play button, in the shape of one schedule, beside the
+ * timetable. Only one runs at a time; the scheduled gongs carry on around it as usual.
+ */
+data class GongExtraSitting(
+    val scheduleId: String,
+    val start: Instant,
+) {
+    /** The sitting this makes of [schedule]: its parts from [start], whatever its times say. */
+    fun sittingOf(schedule: GongSchedule): GongSitting = GongSitting(
+        scheduleId = scheduleId,
+        timeId = TIME_ID,
+        start = start,
+        end = start.plus(Duration.ofMinutes(schedule.totalMinutes.toLong())),
+    )
+
+    /** The schedule's shape as an extra sitting plays it: struck at the start, no warning first. */
+    fun shapeOf(schedule: GongSchedule): GongSchedule =
+        schedule.copy(gongAtStart = true, preAlertMinutes = 0)
+
+    companion object {
+        const val TIME_ID = "extra"
+    }
+}
+
+/** How far through a sitting it is. [fraction] runs from 0 at the first gong to 1 at the last. */
+data class GongSittingProgress(
+    val sitting: GongSitting,
+    val partIndex: Int,
+    val partCount: Int,
+    val partRemaining: Duration,
+    val totalRemaining: Duration,
+    val fraction: Float,
+)
 
 /** A moment the gong sounds, and what it marks. */
 data class GongRing(
@@ -60,7 +98,8 @@ object GongPlanner {
 
     /**
      * Every ring of [schedules] strictly after [after], up to [horizon] later, earliest first.
-     * Rings of sittings named in [silencedSittings] are left out.
+     * Rings of sittings named in [silencedSittings] are left out. An [extra] sitting adds its
+     * rings, whether or not its schedule is switched on.
      */
     fun ringsAfter(
         schedules: List<GongSchedule>,
@@ -68,12 +107,17 @@ object GongPlanner {
         phoneZone: ZoneId,
         horizon: Duration = DEFAULT_HORIZON,
         silencedSittings: Set<String> = emptySet(),
+        extra: GongExtraSitting? = null,
     ): List<GongRing> {
         val until = after.plus(horizon)
+        val extraSitting = extra?.let { e ->
+            schedules.firstOrNull { it.id == e.scheduleId }?.let { e.shapeOf(it) to e.sittingOf(it) }
+        }
         return schedules
             .asSequence()
             .filter { it.enabled }
             .flatMap { sittingsAround(it, after, until, phoneZone) }
+            .plus(listOfNotNull(extraSitting))
             .filterNot { (_, sitting) -> sitting.key in silencedSittings }
             .flatMap { (schedule, sitting) -> ringsOf(schedule, sitting) }
             .filter { it.at.isAfter(after) && !it.at.isAfter(until) }
@@ -90,8 +134,15 @@ object GongPlanner {
         after: Instant,
         phoneZone: ZoneId,
         silencedSittings: Set<String> = emptySet(),
+        extra: GongExtraSitting? = null,
     ): List<GongRing> {
-        val rings = ringsAfter(schedules, after, phoneZone, silencedSittings = silencedSittings)
+        val rings = ringsAfter(
+            schedules,
+            after,
+            phoneZone,
+            silencedSittings = silencedSittings,
+            extra = extra,
+        )
         val first = rings.firstOrNull() ?: return emptyList()
         return rings.takeWhile { it.at == first.at }
     }
@@ -102,13 +153,46 @@ object GongPlanner {
         at: Instant,
         phoneZone: ZoneId,
         silencedSittings: Set<String> = emptySet(),
+        extra: GongExtraSitting? = null,
     ): List<GongRing> = ringsAfter(
         schedules = schedules,
         after = at.minusMillis(1),
         phoneZone = phoneZone,
         horizon = Duration.ofMillis(1),
         silencedSittings = silencedSittings,
+        extra = extra,
     ).filter { it.at == at }
+
+    /**
+     * Where an extra sitting stands at [now]: which part is under way and how long is left of
+     * it and of the whole. Null once the sitting is over, or if its schedule has gone.
+     */
+    fun extraProgress(
+        extra: GongExtraSitting,
+        schedule: GongSchedule,
+        now: Instant,
+    ): GongSittingProgress? {
+        val sitting = extra.sittingOf(schedule)
+        if (!now.isBefore(sitting.end) || now.isBefore(sitting.start)) return null
+        val elapsed = Duration.between(sitting.start, now)
+        var partStart = Duration.ZERO
+        schedule.segments.forEachIndexed { index, segment ->
+            val partEnd = partStart.plusMinutes(segment.minutes.toLong())
+            if (elapsed < partEnd) {
+                return GongSittingProgress(
+                    sitting = sitting,
+                    partIndex = index,
+                    partCount = schedule.segments.size,
+                    partRemaining = partEnd.minus(elapsed),
+                    totalRemaining = Duration.between(now, sitting.end),
+                    fraction = elapsed.toMillis().toFloat() /
+                        Duration.between(sitting.start, sitting.end).toMillis(),
+                )
+            }
+            partStart = partEnd
+        }
+        return null
+    }
 
     /**
      * The sitting that has begun but not ended at [now], if any — for showing what is under way.
