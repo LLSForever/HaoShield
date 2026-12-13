@@ -1,6 +1,7 @@
 package com.haoshield
 
 import android.app.Application
+import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.service.SessionNotificationService
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.service.SessionManager
@@ -19,6 +20,8 @@ class HaoShieldApplication : Application() {
 
     @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
 
+    @Inject lateinit var doNotDisturb: ProtectedTimeDoNotDisturb
+
     override fun onCreate() {
         super.onCreate()
 
@@ -35,5 +38,8 @@ class HaoShieldApplication : Application() {
                 }
             }
             .launchIn(applicationScope)
+
+        // Do Not Disturb, when chosen in Settings, follows the session the same way.
+        doNotDisturb.start(applicationScope)
     }
 }

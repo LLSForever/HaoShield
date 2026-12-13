@@ -131,7 +131,23 @@ fun PermissionsScreen(
             },
         )
 
+        PermissionRow(
+            title = "Do Not Disturb access (optional)",
+            granted = uiState.doNotDisturbAccess,
+            grantedLabel = "Allowed",
+            actionLabel = "Open Do Not Disturb access",
+            onAction = { context.startActivity(viewModel.doNotDisturbAccessIntent()) },
+        )
+
         Spacer(modifier = Modifier.padding(top = HaoTheme.spacing.lg))
+
+        Text(
+            text = "Do Not Disturb access lets protected time quiet your phone, if you turn that " +
+                "on in Settings. It's used for nothing else.",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkFaint,
+            modifier = Modifier.padding(bottom = HaoTheme.spacing.md),
+        )
 
         Text(
             text = "The session notification is optional — it holds a quiet timer so a session " +

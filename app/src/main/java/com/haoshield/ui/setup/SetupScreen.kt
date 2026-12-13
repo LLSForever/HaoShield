@@ -109,6 +109,18 @@ fun SetupScreen(
             },
         )
 
+        Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))
+
+        SetupStep(
+            index = 3,
+            title = "Quiet your phone (optional)",
+            description = "Allow Do Not Disturb access, and protected time will turn on Do Not " +
+                "Disturb while it runs, keeping your phone's own exceptions. You can turn this " +
+                "off in Settings.",
+            granted = uiState.doNotDisturbAccess,
+            onOpenSettings = { context.startActivity(viewModel.onChooseDoNotDisturb()) },
+        )
+
         Spacer(modifier = Modifier.height(HaoTheme.spacing.xl))
 
         HaoPrimaryButton(

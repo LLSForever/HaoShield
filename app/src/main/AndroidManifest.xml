@@ -15,6 +15,8 @@
          gb.falundafa.org over HTTPS and keeps a copy on the phone. No other host is contacted
          (see ReaderHosts), and nothing about you is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets protected time turn on Do Not Disturb, only if you choose it and grant access. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <uses-feature
         android:name="android.hardware.nfc"
