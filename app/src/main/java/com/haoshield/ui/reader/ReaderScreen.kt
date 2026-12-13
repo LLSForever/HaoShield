@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.haoshield.ui.reader
 
 import androidx.activity.ComponentActivity
@@ -14,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,8 +27,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,12 +52,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -108,6 +115,10 @@ fun ReaderScreen(
         val contentsVisible = state.contentsOpen
         val styles = readerTextStyles(state.edition.language, settings)
 
+        // The phone's status bar steps aside while you read. It comes back with the reader's own
+        // controls or the contents, and a swipe from the top shows it for a moment.
+        HideStatusBarWhileReading(hidden = !controlsVisible && !contentsVisible)
+
         ScrollToTarget(state.scrollTarget, listState)
         SavePlaceWhileReading(state.blocks, listState, viewModel::onPositionSettled)
 
@@ -142,7 +153,7 @@ fun ReaderScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(HaoTheme.colors.paperRaised)
-                        .statusBarsPadding()
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                         .padding(horizontal = HaoTheme.spacing.screenH),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -213,7 +224,8 @@ private fun ChapterText(
     val density = LocalDensity.current
     val paragraphGap = with(density) { styles.paragraphGap.toDp() }
     val headingGap = with(density) { styles.paragraph.lineHeight.toDp() }
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Measured as if the status bar were showing, so the page doesn't jump when it hides.
+    val top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
@@ -345,6 +357,22 @@ private fun SavePlaceWhileReading(
 }
 
 /** System bar icons follow the page's ground while reading, and go back to the app's after. */
+@Composable
+private fun HideStatusBarWhileReading(hidden: Boolean) {
+    val activity = LocalContext.current as? ComponentActivity ?: return
+    val view = LocalView.current
+    DisposableEffect(activity, view, hidden) {
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hidden) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+        onDispose { controller.show(WindowInsetsCompat.Type.statusBars()) }
+    }
+}
+
 @Composable
 private fun ReaderSystemBars(dark: Boolean, restoreDark: Boolean) {
     val activity = LocalContext.current as? ComponentActivity ?: return
