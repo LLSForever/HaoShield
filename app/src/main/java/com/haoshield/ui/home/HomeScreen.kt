@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -91,22 +93,6 @@ fun HomeScreen(
     // tall that band comes out at this width in order to keep everything else off it.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val templeBand = maxWidth / TEMPLE_BAND_ASPECT
-
-        // The anchor piece: a far temple among pines at the whisper register, laid along the
-        // whole foot of the screen and running under the gesture bar — the ground the screen
-        // stands on rather than a picture placed on it. Cropped from the bottom so the band is
-        // all drawing and none of the empty sky the render carries above the treeline.
-        Image(
-            painter = painterResource(R.drawable.ill_home_temple),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(templeBand),
-            alignment = Alignment.BottomCenter,
-            contentScale = ContentScale.Crop,
-            colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
-        )
 
         Column(
             modifier = Modifier
@@ -196,32 +182,10 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Keep the physical ritual discoverable for anyone who hasn't made a Shield yet, rather
-            // than leaving it buried in Settings.
-            if (uiState.phase == HomePhase.Idle && !uiState.hasAnyToken) {
-                TextButton(onClick = viewModel::onMakeShield) {
-                    Text(
-                        text = "Make your Hǎo Shield",
-                        style = HaoTheme.type.caption,
-                        color = HaoTheme.colors.ink,
-                    )
-                }
-            }
-
             Row(
-                modifier = Modifier.padding(
-                    top = HaoTheme.spacing.sm,
-                    bottom = HaoTheme.spacing.md,
-                ),
-                // Four links now; a little closer together so they still sit on one line.
-                horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.md),
+                modifier = Modifier.padding(top = HaoTheme.spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.lg),
             ) {
-                TextButton(onClick = { onNavigate(Route.ReaderLibrary.path) }) {
-                    Text(text = "Read", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
-                }
-                TextButton(onClick = { onNavigate(Route.Practice.path) }) {
-                    Text(text = "Practise", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
-                }
                 TextButton(onClick = { onNavigate(Route.Journal.path) }) {
                     Text(text = "Journal", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
                 }
@@ -230,9 +194,66 @@ fun HomeScreen(
                 }
             }
 
-            // The treeline's room. Held open here rather than overlapped, so the links sit in clear
-            // air above the trees however tall the band comes out on a given screen.
-            Spacer(modifier = Modifier.height(templeBand))
+            // Until a first Shield exists, the way to make one waits quietly beneath the links,
+            // so the practice leads Home and the craft follows. Afterwards it lives in Settings.
+            if (uiState.phase == HomePhase.Idle && !uiState.hasAnyToken) {
+                TextButton(onClick = viewModel::onMakeShield) {
+                    Text(
+                        text = "Make your Hǎo Shield",
+                        style = HaoTheme.type.caption,
+                        color = HaoTheme.colors.inkSoft,
+                    )
+                }
+            }
+
+            // The temple's room. Held open here rather than overlapped, so the links sit in clear
+            // air above it however tall the band comes out on a given screen.
+            Spacer(modifier = Modifier.height(templeBand + TEMPLE_LABEL_ROOM))
+        }
+
+        // The anchor piece: a far temple among pines, laid along the whole foot of the screen
+        // and running under the gesture bar — the ground the screen stands on rather than a
+        // picture placed on it. Cropped from the bottom so the band is all drawing and none of
+        // the empty sky the render carries above the treeline.
+        //
+        // It is also the way in: the temple is the portal to Read and Practise. Its name sits
+        // just above the roofline so a tap's meaning is plain, and the whole band, name and
+        // drawing, is one button to a screen reader. Drawn last so it sits on top of the page.
+        val templeInteraction = remember { MutableInteractionSource() }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = templeInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = "Enter the temple",
+                    onClick = { onNavigate(Route.Temple.path) },
+                )
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "The temple: Read and Practise"
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Read · Practise",
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+                modifier = Modifier
+                    .height(TEMPLE_LABEL_ROOM)
+                    .wrapContentHeight(Alignment.Bottom),
+            )
+            Image(
+                painter = painterResource(R.drawable.ill_home_temple),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(templeBand),
+                alignment = Alignment.BottomCenter,
+                contentScale = ContentScale.Crop,
+                colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
+            )
         }
     }
 }
@@ -243,6 +264,9 @@ fun HomeScreen(
  * expressing it as a ratio means the same crop at every screen width.
  */
 private const val TEMPLE_BAND_ASPECT = 2.12f
+
+/** The line above the roofline that names what the temple opens. */
+private val TEMPLE_LABEL_ROOM = 32.dp
 
 private fun subtitleFor(state: HomeUiState): String = when (state.phase) {
     HomePhase.Active -> when (state.elapsedMinutes) {

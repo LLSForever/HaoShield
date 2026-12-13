@@ -51,6 +51,9 @@ sealed class Route(val path: String) {
         fun createRoute(scheduleId: String): String = "gong/${Uri.encode(scheduleId)}"
     }
 
+    /** Inside the temple on Home: the way into Read and Practise. */
+    data object Temple : Route("temple")
+
     /** The reader's front page: the book and its editions. */
     data object ReaderLibrary : Route("reader")
 

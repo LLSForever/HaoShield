@@ -60,4 +60,6 @@ enum class ReaderTheme {
     PAPER,
     SEPIA,
     NIGHT,
+    /** Pure black ground with off-white text, so an OLED screen lights only the words. */
+    BLACK,
 }

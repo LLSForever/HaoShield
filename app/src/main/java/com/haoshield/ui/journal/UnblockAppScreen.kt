@@ -1,6 +1,5 @@
 package com.haoshield.ui.journal
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,13 +10,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
@@ -26,6 +23,7 @@ import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoTextField
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.art.FullBleedArt
 
 @Composable
 fun UnblockAppScreen(
@@ -105,18 +103,20 @@ fun UnblockAppScreen(
             )
         }
 
-        // Brush and inkstone beside a blank sheet, centred in the room between the field and
-        // the act — the writing things, waiting. Fit scales it down if the room runs short.
+        // Brush and inkstone beside a blank sheet, edge to edge in the room between the field and
+        // the act — the writing things, waiting. If the room runs short the drawing is cropped
+        // to fit rather than shrunk, keeping the brush and the top of the sheet.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ill_unblock_brush),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
+            FullBleedArt(
+                drawable = R.drawable.ill_unblock_brush,
+                tint = HaoTheme.colors.inkSoft,
+                bleed = HaoTheme.spacing.screenH,
+                alignment = Alignment.TopCenter,
             )
         }
 

@@ -3,7 +3,6 @@ package com.haoshield.ui.permissions
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,16 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -37,6 +33,7 @@ import com.haoshield.R
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoTextLink
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.art.FullBleedArt
 
 @Composable
 fun PermissionsScreen(
@@ -165,15 +162,13 @@ fun PermissionsScreen(
             color = HaoTheme.colors.inkFaint,
         )
 
-        // Sparse reeds at the riverbank, at the foot of the plumbing page. Stone: furniture,
-        // not a picture to look at.
-        Image(
-            painter = painterResource(R.drawable.ill_div_reeds),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = HaoTheme.spacing.xl, bottom = HaoTheme.spacing.xl),
-            colorFilter = ColorFilter.tint(HaoTheme.colors.stone),
+        // Sparse reeds at the riverbank, edge to edge at the foot of the plumbing page. Stone:
+        // furniture, not a picture to look at.
+        FullBleedArt(
+            drawable = R.drawable.ill_div_reeds,
+            tint = HaoTheme.colors.stone,
+            bleed = HaoTheme.spacing.screenH,
+            modifier = Modifier.padding(top = HaoTheme.spacing.xl, bottom = HaoTheme.spacing.xl),
         )
     }
 }

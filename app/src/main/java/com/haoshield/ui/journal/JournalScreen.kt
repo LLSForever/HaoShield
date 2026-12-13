@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.art.FullBleedArt
 
 @Composable
 fun JournalScreen(
@@ -36,17 +37,17 @@ fun JournalScreen(
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Once there's something written, the view from the empty state's window settles into the
-        // corner of the page — the same hand, the same line. Behind the words, never in their way.
+        // Once there's something written, the view from the empty state's window settles along
+        // the foot of the page, edge to edge — the same hand, the same line. Stone, behind the
+        // words, never in their way.
         if (sessions.isNotEmpty()) {
-            Image(
-                painter = painterResource(R.drawable.ill_mountains),
-                contentDescription = null,
+            FullBleedArt(
+                drawable = R.drawable.ill_mountains,
+                tint = HaoTheme.colors.stone,
+                alignment = Alignment.BottomCenter,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .size(width = MOUNTAIN_WIDTH, height = MOUNTAIN_HEIGHT),
-                colorFilter = ColorFilter.tint(HaoTheme.colors.stone),
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding(),
             )
         }
 
@@ -113,8 +114,6 @@ private fun JournalSession(group: JournalSessionGroup) {
 private val ILLUSTRATION_SIZE = 180.dp
 // The range is drawn wide and low (roughly 2.8:1), so it sits along the foot of the page rather
 // than filling a corner.
-private val MOUNTAIN_WIDTH = 240.dp
-private val MOUNTAIN_HEIGHT = 85.dp
 
 @Composable
 private fun JournalEmptyState(modifier: Modifier = Modifier) {
