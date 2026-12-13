@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
 import com.haoshield.domain.service.SettingsStore
@@ -129,6 +130,25 @@ class SettingsPreferencesDataStore @Inject constructor(
         else -> ThemePreference.SYSTEM
     }
 
+    // --- Accessibility button (Android only) ---
+
+    fun observeAccessibilityButtonAction(): Flow<AccessibilityButtonAction> =
+        dataStore.data.map { preferences -> preferences.readAccessibilityButtonAction() }
+
+    suspend fun getAccessibilityButtonAction(): AccessibilityButtonAction =
+        dataStore.data.first().readAccessibilityButtonAction()
+
+    suspend fun setAccessibilityButtonAction(action: AccessibilityButtonAction) {
+        dataStore.edit { preferences -> preferences[Keys.ACCESSIBILITY_BUTTON_ACTION] = action.name }
+    }
+
+    private fun Preferences.readAccessibilityButtonAction(): AccessibilityButtonAction =
+        when (this[Keys.ACCESSIBILITY_BUTTON_ACTION]) {
+            AccessibilityButtonAction.START_PROTECTED_TIME.name ->
+                AccessibilityButtonAction.START_PROTECTED_TIME
+            else -> AccessibilityButtonAction.OPEN_APP
+        }
+
     // --- First-run intro ---
 
     override fun observeHasSeenIntro(): Flow<Boolean> =
@@ -147,5 +167,6 @@ class SettingsPreferencesDataStore @Inject constructor(
         val STRICT_BLOCKING = booleanPreferencesKey("strict_blocking_enabled")
         val STRICT_APPLIED = booleanPreferencesKey("strict_blocking_applied")
         val STRICT_SUSPENDED = stringSetPreferencesKey("strict_suspended_packages")
+        val ACCESSIBILITY_BUTTON_ACTION = stringPreferencesKey("accessibility_button_action")
     }
 }

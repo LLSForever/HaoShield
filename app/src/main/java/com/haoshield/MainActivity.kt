@@ -32,6 +32,7 @@ import com.haoshield.domain.model.ThemePreference
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.NfcManager
 import com.haoshield.domain.service.ShieldScanHandler
+import com.haoshield.ui.home.ProtectedTimeStartRequests
 import com.haoshield.ui.navigation.HaoShieldNavHost
 import com.haoshield.ui.navigation.Route
 import com.haoshield.ui.theme.HaoTheme
@@ -47,11 +48,16 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var settingsRepository: SettingsRepository
 
+    @Inject lateinit var protectedTimeStartRequests: ProtectedTimeStartRequests
+
     // Set when the blocking overlay asks us to open the unblock screen for a specific app.
     private val pendingUnblockPackage = mutableStateOf<String?>(null)
 
     // Set when the blocking overlay asks to return to the running session.
     private val pendingOpenSession = mutableStateOf(false)
+
+    // Set when the accessibility button, set to begin protected time, opened us.
+    private val pendingStartProtectedTime = mutableStateOf(false)
 
     // Set when a printed Shield was scanned by an outside camera app and opened us via the link.
     private val pendingShieldPayload = mutableStateOf<String?>(null)
@@ -61,10 +67,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         pendingUnblockPackage.value = intent?.getStringExtra(EXTRA_UNBLOCK_PACKAGE)
         pendingOpenSession.value = intent?.getBooleanExtra(EXTRA_OPEN_SESSION, false) == true
+        pendingStartProtectedTime.value =
+            intent?.getBooleanExtra(EXTRA_START_PROTECTED_TIME, false) == true
         pendingShieldPayload.value = shieldPayloadFrom(intent)
         // Consume them so a later configuration-change recreate doesn't re-navigate or re-scan.
         intent?.removeExtra(EXTRA_UNBLOCK_PACKAGE)
         intent?.removeExtra(EXTRA_OPEN_SESSION)
+        intent?.removeExtra(EXTRA_START_PROTECTED_TIME)
         intent?.data = null
         setContent {
             val themePreference by settingsRepository.observeThemePreference()
@@ -176,6 +185,23 @@ class MainActivity : ComponentActivity() {
                         pendingOpenSession.value = false
                     }
                 }
+
+                // The accessibility button, set to begin protected time. Home starts it by the same
+                // path as a tap on its glyph, so Shield Mode still waits for the Shield. Before the
+                // introduction has been seen, the button simply opens the app to it.
+                val startProtectedTime = pendingStartProtectedTime.value
+                LaunchedEffect(startProtectedTime) {
+                    if (startProtectedTime) {
+                        if (seen) {
+                            protectedTimeStartRequests.request()
+                            navController.navigate(Route.Home.path) {
+                                popUpTo(Route.Home.path) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        }
+                        pendingStartProtectedTime.value = false
+                    }
+                }
                 }
             }
         }
@@ -186,9 +212,11 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         pendingUnblockPackage.value = intent.getStringExtra(EXTRA_UNBLOCK_PACKAGE)
         pendingOpenSession.value = intent.getBooleanExtra(EXTRA_OPEN_SESSION, false)
+        pendingStartProtectedTime.value = intent.getBooleanExtra(EXTRA_START_PROTECTED_TIME, false)
         pendingShieldPayload.value = shieldPayloadFrom(intent)
         intent.removeExtra(EXTRA_UNBLOCK_PACKAGE)
         intent.removeExtra(EXTRA_OPEN_SESSION)
+        intent.removeExtra(EXTRA_START_PROTECTED_TIME)
         intent.data = null
     }
 
@@ -214,5 +242,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_UNBLOCK_PACKAGE = "com.haoshield.extra.UNBLOCK_PACKAGE"
         const val EXTRA_OPEN_SESSION = "com.haoshield.extra.OPEN_SESSION"
+        const val EXTRA_START_PROTECTED_TIME = "com.haoshield.extra.START_PROTECTED_TIME"
     }
 }
