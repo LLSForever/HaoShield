@@ -54,6 +54,9 @@ sealed class Route(val path: String) {
     /** Inside the temple on Home: the way into Read and Practise. */
     data object Temple : Route("temple")
 
+    /** The home screen's list of apps, when Hǎo Shield is chosen as the phone's home screen. */
+    data object Apps : Route("apps")
+
     /** The reader's front page: the book and its editions. */
     data object ReaderLibrary : Route("reader")
 

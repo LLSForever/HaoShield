@@ -22,6 +22,7 @@ import com.haoshield.ui.intro.IntroScreen
 import com.haoshield.ui.onboarding.GettingStartedScreen
 import com.haoshield.ui.journal.JournalScreen
 import com.haoshield.ui.journal.UnblockAppScreen
+import com.haoshield.ui.launcher.AppsScreen
 import com.haoshield.ui.permissions.PermissionsScreen
 import com.haoshield.ui.practice.PracticeEditorScreen
 import com.haoshield.ui.practice.PracticeListScreen
@@ -237,6 +238,9 @@ fun HaoShieldNavHost(
                 onOpenRead = { navController.navigate(Route.ReaderLibrary.path) },
                 onOpenPractise = { navController.navigate(Route.Practice.path) },
             )
+        }
+        composable(Route.Apps.path) {
+            AppsScreen(onNavigateBack = { navController.popBackStack() })
         }
         composable(Route.ReaderLibrary.path) {
             ReaderLibraryScreen(

@@ -109,7 +109,7 @@ exists to resist.
 - [docs](docs) — among them the
   [Midjourney art direction](docs/art-direction-midjourney.md) that keeps the fourteen
   ink pieces reading as one hand, and [the gong timer](docs/gong-sounds.md) with where
-  its sounds come from.
+  its sounds come from, and [the optional home screen](docs/home-screen.md).
 
 ## Building
 

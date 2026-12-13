@@ -3,6 +3,7 @@ package com.haoshield.ui.home
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,8 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.ui.components.HaoGlyphButton
+import com.haoshield.ui.launcher.LocalHomeScreen
 import com.haoshield.ui.navigation.Route
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
@@ -89,9 +94,28 @@ fun HomeScreen(
         }
     }
 
+    // As the phone's home screen, Home is the bottom of everything: Back stays here rather than
+    // closing it, and a swipe up opens the apps, as on most home screens. The "Apps" link below
+    // does the same for anyone who doesn't swipe.
+    val isHomeScreen = LocalHomeScreen.current
+    BackHandler(enabled = isHomeScreen) { /* Home is already home. */ }
+    val swipeToApps = with(LocalDensity.current) { SWIPE_TO_APPS.toPx() }
+    val homeGestures = if (isHomeScreen) {
+        Modifier.pointerInput(Unit) {
+            var travelled = 0f
+            detectVerticalDragGestures(
+                onDragStart = { travelled = 0f },
+                onDragEnd = { if (travelled < -swipeToApps) onNavigate(Route.Apps.path) },
+                onVerticalDrag = { _, dragAmount -> travelled += dragAmount },
+            )
+        }
+    } else {
+        Modifier
+    }
+
     // The temple runs the full width of the foot of the screen, so the layout has to know how
     // tall that band comes out at this width in order to keep everything else off it.
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().then(homeGestures)) {
         val templeBand = maxWidth / TEMPLE_BAND_ASPECT
 
         Column(
@@ -189,6 +213,11 @@ fun HomeScreen(
                 TextButton(onClick = { onNavigate(Route.Journal.path) }) {
                     Text(text = "Journal", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
                 }
+                if (isHomeScreen) {
+                    TextButton(onClick = { onNavigate(Route.Apps.path) }) {
+                        Text(text = "Apps", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
+                    }
+                }
                 TextButton(onClick = { onNavigate(Route.Settings.path) }) {
                     Text(text = "Settings", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
                 }
@@ -267,6 +296,9 @@ private const val TEMPLE_BAND_ASPECT = 2.12f
 
 /** The line above the roofline that names what the temple opens. */
 private val TEMPLE_LABEL_ROOM = 32.dp
+
+/** How far a swipe up on the home screen travels before it opens the apps. */
+private val SWIPE_TO_APPS = 72.dp
 
 private fun subtitleFor(state: HomeUiState): String = when (state.phase) {
     HomePhase.Active -> when (state.elapsedMinutes) {
