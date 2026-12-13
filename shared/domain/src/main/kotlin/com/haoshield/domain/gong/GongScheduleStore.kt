@@ -26,4 +26,12 @@ interface GongScheduleStore {
 
     /** Keeps the rest of one sitting quiet. Keys for sittings long past are let go. */
     suspend fun silence(sittingKey: String, pruneBeforeEpochMillis: Long)
+
+    /** The sitting started with the play button, if one is under way or not yet cleared. */
+    fun observeExtraSitting(): Flow<GongExtraSitting?>
+
+    suspend fun extraSitting(): GongExtraSitting?
+
+    /** Starts, replaces or (with null) clears the extra sitting. */
+    suspend fun setExtraSitting(extra: GongExtraSitting?)
 }

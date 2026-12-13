@@ -5,7 +5,8 @@
   the user no longer physically holds. Settings/journal are fine to carry over. The reader's place
   and page settings stay on this phone too, like its offline copy of the books, and so do the practices,
   which can point at recordings that only exist on this phone. The Do Not Disturb bookkeeping
-  names a rule that exists only on this phone.
+  names a rule that exists only on this phone. The website rules, the day's time on those sites
+  and any passes stay here too.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -14,6 +15,7 @@
         <exclude domain="file" path="datastore/reader_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/practice_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/focus_preferences.preferences_pb" />
+        <exclude domain="file" path="datastore/website_preferences.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/session_preferences.preferences_pb" />
@@ -21,5 +23,6 @@
         <exclude domain="file" path="datastore/reader_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/practice_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/focus_preferences.preferences_pb" />
+        <exclude domain="file" path="datastore/website_preferences.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

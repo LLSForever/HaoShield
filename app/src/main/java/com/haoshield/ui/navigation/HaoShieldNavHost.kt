@@ -16,6 +16,7 @@ import com.haoshield.ui.blockedapps.AppPickerScreen
 import com.haoshield.ui.blockedapps.BlockedAppsScreen
 import com.haoshield.ui.gong.GongEditorScreen
 import com.haoshield.ui.gong.GongListScreen
+import com.haoshield.ui.gong.GongTimerScreen
 import com.haoshield.ui.guide.MakeShieldGuideScreen
 import com.haoshield.ui.home.HomeScreen
 import com.haoshield.ui.intro.IntroScreen
@@ -33,6 +34,7 @@ import com.haoshield.ui.protectedscreen.ProtectedScreen
 import com.haoshield.ui.reflection.ReflectionScreen
 import com.haoshield.ui.scanner.QrScannerScreen
 import com.haoshield.ui.settings.SettingsScreen
+import com.haoshield.ui.websites.WebsitesScreen
 import com.haoshield.ui.setup.SetupScreen
 import com.haoshield.ui.temple.TempleScreen
 
@@ -111,6 +113,7 @@ fun HaoShieldNavHost(
                 onNavigateToIntro = { navController.navigate(Route.Intro.path) },
                 onNavigateToBlockedApps = { navController.navigate(Route.BlockedApps.path) },
                 onNavigateToGong = { navController.navigate(Route.Gong.path) },
+                onNavigateToWebsites = { navController.navigate(Route.Websites.path) },
                 // The door reuses the session's own without-your-Shield flow rather than a
                 // second copy of it living here.
                 onLeaveWithoutShield = {
@@ -185,6 +188,11 @@ fun HaoShieldNavHost(
                 onNavigateToAppPicker = { navController.navigate(Route.AppPicker.path) },
             )
         }
+        composable(Route.Websites.path) {
+            WebsitesScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
         composable(Route.AppPicker.path) {
             AppPickerScreen(
                 onNavigateBack = { navController.popBackStack() },
@@ -215,6 +223,17 @@ fun HaoShieldNavHost(
             )
         }
         composable(Route.Gong.path) {
+            GongTimerScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSchedule = { id ->
+                    navController.navigate(Route.GongEditor.createRoute(id)) { launchSingleTop = true }
+                },
+                onOpenSchedules = {
+                    navController.navigate(Route.GongSchedules.path) { launchSingleTop = true }
+                },
+            )
+        }
+        composable(Route.GongSchedules.path) {
             GongListScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onOpenSchedule = { id ->

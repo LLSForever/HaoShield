@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The optional floating-button service. It asks for the accessibility button and nothing else: no
+  window events, no screen content. Blocking lives in accessibility_service_config.xml and must
+  never request the button, or Android ties blocking to the button being switched on.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRequestAccessibilityButton"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/accessibility_button_service_description"
+    android:settingsActivity="com.haoshield.MainActivity" />

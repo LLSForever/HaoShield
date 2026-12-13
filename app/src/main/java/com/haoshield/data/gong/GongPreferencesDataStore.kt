@@ -8,11 +8,13 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.haoshield.domain.gong.GongExtraSitting
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleCodec
 import com.haoshield.domain.gong.GongScheduleStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import java.time.Instant
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -81,7 +83,30 @@ class GongPreferencesDataStore @Inject constructor(
         }
     }
 
+    override fun observeExtraSitting(): Flow<GongExtraSitting?> =
+        dataStore.data.map { decodeExtra(it[EXTRA]) }.distinctUntilChanged()
+
+    override suspend fun extraSitting(): GongExtraSitting? = observeExtraSitting().first()
+
+    override suspend fun setExtraSitting(extra: GongExtraSitting?) {
+        dataStore.edit { prefs ->
+            if (extra == null) {
+                prefs.remove(EXTRA)
+            } else {
+                prefs[EXTRA] = "${extra.start.toEpochMilli()}@${extra.scheduleId}"
+            }
+        }
+    }
+
+    /** "startMillis@scheduleId"; anything unreadable reads as no sitting. */
+    private fun decodeExtra(raw: String?): GongExtraSitting? {
+        val millis = raw?.substringBefore('@', "")?.toLongOrNull() ?: return null
+        val scheduleId = raw.substringAfter('@').takeIf { it.isNotEmpty() } ?: return null
+        return GongExtraSitting(scheduleId, Instant.ofEpochMilli(millis))
+    }
+
     private companion object {
+        val EXTRA = stringPreferencesKey("extra_sitting")
         val SCHEDULES = stringPreferencesKey("schedules")
         val SEEDED = booleanPreferencesKey("presets_seeded")
         val SILENCED = stringSetPreferencesKey("silenced_sittings")
