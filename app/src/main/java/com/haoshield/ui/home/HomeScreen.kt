@@ -213,10 +213,14 @@ fun HomeScreen(
                     top = HaoTheme.spacing.sm,
                     bottom = HaoTheme.spacing.md,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.lg),
+                // Four links now; a little closer together so they still sit on one line.
+                horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.md),
             ) {
                 TextButton(onClick = { onNavigate(Route.ReaderLibrary.path) }) {
                     Text(text = "Read", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
+                }
+                TextButton(onClick = { onNavigate(Route.Practice.path) }) {
+                    Text(text = "Practise", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
                 }
                 TextButton(onClick = { onNavigate(Route.Journal.path) }) {
                     Text(text = "Journal", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)

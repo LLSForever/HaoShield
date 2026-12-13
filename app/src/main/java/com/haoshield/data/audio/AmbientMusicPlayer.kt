@@ -45,6 +45,11 @@ class AmbientMusicPlayer @Inject constructor(
         return isPlaying()
     }
 
+    /** Something else owns this session's sound, like a practice: don't start it automatically. */
+    fun skipSessionStart(sessionId: Long) {
+        startedForSession = sessionId
+    }
+
     fun pause() {
         mediaPlayer?.takeIf { it.isPlaying }?.pause()
     }

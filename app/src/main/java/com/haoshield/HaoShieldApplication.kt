@@ -4,6 +4,7 @@ import android.app.Application
 import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.gong.GongAlarmScheduler
 import com.haoshield.data.gong.GongRepository
+import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.data.service.SessionNotificationService
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.service.SessionManager
@@ -28,6 +29,8 @@ class HaoShieldApplication : Application() {
     @Inject lateinit var gongRepository: GongRepository
 
     @Inject lateinit var gongAlarmScheduler: GongAlarmScheduler
+
+    @Inject lateinit var practiceSessionController: PracticeSessionController
 
     override fun onCreate() {
         super.onCreate()
@@ -55,5 +58,8 @@ class HaoShieldApplication : Application() {
             gongRepository.seedPresets()
             gongAlarmScheduler.reschedule()
         }
+
+        // A practice cut short by the app being stopped mustn't leave Do Not Disturb on behind it.
+        practiceSessionController.recoverAfterRestart()
     }
 }

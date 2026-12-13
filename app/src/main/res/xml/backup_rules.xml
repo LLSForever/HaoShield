@@ -3,17 +3,23 @@
   Android 12+ (dataExtractionRules). Exclude the live-session and shield-token stores: restoring
   them onto a new device or reinstall would resurrect a stale "active" session or a Shield token
   the user no longer physically holds. Settings/journal are fine to carry over. The reader's place
-  and page settings stay on this phone too, like its offline copy of the books.
+  and page settings stay on this phone too, like its offline copy of the books, and so do the practices,
+  which can point at recordings that only exist on this phone. The Do Not Disturb bookkeeping
+  names a rule that exists only on this phone.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/session_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/shield_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/reader_preferences.preferences_pb" />
+        <exclude domain="file" path="datastore/practice_preferences.preferences_pb" />
+        <exclude domain="file" path="datastore/focus_preferences.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/session_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/shield_preferences.preferences_pb" />
         <exclude domain="file" path="datastore/reader_preferences.preferences_pb" />
+        <exclude domain="file" path="datastore/practice_preferences.preferences_pb" />
+        <exclude domain="file" path="datastore/focus_preferences.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

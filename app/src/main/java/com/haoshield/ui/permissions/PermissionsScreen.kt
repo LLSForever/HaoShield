@@ -142,8 +142,8 @@ fun PermissionsScreen(
         Spacer(modifier = Modifier.padding(top = HaoTheme.spacing.lg))
 
         Text(
-            text = "Do Not Disturb access lets protected time quiet your phone, if you turn that " +
-                "on in Settings. It's used for nothing else.",
+            text = "Do Not Disturb access lets protected time and your practices quiet your phone, " +
+                "if you turn that on in Settings or in a practice. It's used for nothing else.",
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkFaint,
             modifier = Modifier.padding(bottom = HaoTheme.spacing.md),

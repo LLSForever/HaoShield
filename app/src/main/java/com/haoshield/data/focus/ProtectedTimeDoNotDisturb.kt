@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -26,10 +27,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Turns on Do Not Disturb while protected time runs, when you've chosen that in Settings.
+ * The one place the app turns Do Not Disturb on and off. It is on while protected time runs, when
+ * you've chosen that in Settings, and while a practice runs whose "quiet the phone" is set.
  *
- * On Android 10 and later the app keeps its own Do Not Disturb rule, named for protected time,
- * and switches it on and off. Your phone shows it by that name, it follows your own Do Not
+ * On Android 10 and later the app keeps its own Do Not Disturb rule, named Hǎo Shield, and
+ * switches it on and off. Your phone shows it by that name, it follows your own Do Not
  * Disturb exceptions (starred contacts, alarms, and so on), and switching it off never touches a
  * Do Not Disturb you set yourself. On Android 8 and 9, which have no such rules, the app turns
  * Do Not Disturb on only if it was off, and turns it off afterwards only if it is still the one
@@ -51,6 +53,9 @@ class ProtectedTimeDoNotDisturb @Inject constructor(
 
     @Volatile private var wanted = false
 
+    /** A practice that quiets the phone is under way. */
+    private val practiceWants = MutableStateFlow(false)
+
     fun isAccessGranted(): Boolean = notificationManager.isNotificationPolicyAccessGranted
 
     /** Opens the phone's list of apps allowed to change Do Not Disturb. */
@@ -64,13 +69,23 @@ class ProtectedTimeDoNotDisturb @Inject constructor(
         combine(
             sessionManager.observeSessionState().map { it != null }.distinctUntilChanged(),
             preferences.observeEnabled(),
-        ) { active, enabled -> active && enabled }
+            practiceWants,
+        ) { active, enabled, practice -> (active && enabled) || practice }
             .distinctUntilChanged()
             .onEach { on ->
                 wanted = on
                 apply(on)
             }
             .launchIn(scope)
+    }
+
+    /**
+     * A practice asks for quiet while it runs, or lets it go when it ends. Protected time keeps
+     * its own quiet either way. Returns whether the phone can be quieted at all.
+     */
+    fun holdForPractice(on: Boolean): Boolean {
+        practiceWants.value = on
+        return isAccessGranted()
     }
 
     /** Applies the current choice again, for when access was granted partway through a session. */
@@ -139,6 +154,6 @@ class ProtectedTimeDoNotDisturb @Inject constructor(
     }
 
     private companion object {
-        const val RULE_NAME = "Hǎo Shield protected time"
+        const val RULE_NAME = "Hǎo Shield"
     }
 }
