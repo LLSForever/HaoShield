@@ -209,12 +209,19 @@ fun HaoShieldNavHost(
                 onOpenEdition = { edition ->
                     navController.navigate(Route.Reader.createRoute(edition.id))
                 },
+                onOpenContents = { edition ->
+                    navController.navigate(Route.Reader.createRoute(edition.id, contents = true))
+                },
             )
         }
         composable(
             route = Route.Reader.path,
             arguments = listOf(
                 navArgument(Route.Reader.ARG_EDITION) { type = NavType.StringType },
+                navArgument(Route.Reader.ARG_CONTENTS) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
             ),
         ) {
             ReaderScreen(

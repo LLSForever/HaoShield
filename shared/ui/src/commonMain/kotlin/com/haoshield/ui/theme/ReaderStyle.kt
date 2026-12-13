@@ -63,38 +63,31 @@ data class ReaderTextStyles(
 )
 
 /**
- * English is set in Noto Serif, the app's own book face, ragged right. Chinese uses the phone's
- * own Chinese font (a full Chinese serif is 10–20 MB, too much to bundle) and is justified, as
- * Chinese books are; its paragraphs keep the page's own two-character indent.
+ * The book pages on falundafa.org set no fonts of their own, so a browser shows them in its
+ * standard serif face, with titles and section headings in bold at the text's own size, left
+ * aligned. The reader keeps to that, to honour the host's choice: the phone's serif face for both
+ * languages, bold chapter titles, English section headings in bold and Chinese section headings
+ * as the plain lines the Chinese pages give them. Chinese paragraphs keep the page's own
+ * two-character indent.
  */
 fun readerTextStyles(language: ReaderLanguage, settings: ReaderSettings): ReaderTextStyles {
     val size = settings.textSizeSp.toFloat()
-    val family = when (language) {
-        ReaderLanguage.ENGLISH -> NotoSerif
-        ReaderLanguage.CHINESE_SIMPLIFIED -> FontFamily.Default
-    }
     val paragraph = TextStyle(
-        fontFamily = family,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Normal,
         fontSize = size.sp,
         lineHeight = (size * settings.lineSpacing).sp,
-        textAlign = if (language == ReaderLanguage.ENGLISH) TextAlign.Start else TextAlign.Justify,
+        textAlign = TextAlign.Start,
         lineBreak = LineBreak.Paragraph,
         hyphens = Hyphens.None,
     )
     return ReaderTextStyles(
-        chapterTitle = paragraph.copy(
-            fontFamily = family,
-            fontWeight = FontWeight.Normal,
-            fontSize = (size * 1.5f).sp,
-            lineHeight = (size * 1.5f * 1.25f).sp,
-            textAlign = TextAlign.Start,
-        ),
+        chapterTitle = paragraph.copy(fontWeight = FontWeight.Bold),
         heading = paragraph.copy(
-            fontWeight = FontWeight.Medium,
-            fontSize = (size * 1.1f).sp,
-            lineHeight = (size * 1.1f * 1.35f).sp,
-            textAlign = TextAlign.Start,
+            fontWeight = when (language) {
+                ReaderLanguage.ENGLISH -> FontWeight.Bold
+                ReaderLanguage.CHINESE_SIMPLIFIED -> FontWeight.Normal
+            },
         ),
         paragraph = paragraph,
         paragraphGap = (size * settings.lineSpacing * settings.paragraphSpacing).sp,

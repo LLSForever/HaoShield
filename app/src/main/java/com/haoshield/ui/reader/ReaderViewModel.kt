@@ -38,6 +38,8 @@ data class ReaderUiState(
     val loading: Boolean = true,
     val unavailable: Boolean = false,
     val scrollTarget: ScrollTarget? = null,
+    /** The table of contents is showing over the page. */
+    val contentsOpen: Boolean = false,
 )
 
 @HiltViewModel
@@ -48,6 +50,8 @@ class ReaderViewModel @Inject constructor(
     private val placeStore: ReadingPlaceStore,
     private val clock: Clock,
 ) : ViewModel() {
+
+    private val openAtContents: Boolean = savedStateHandle.get<Boolean>(Route.Reader.ARG_CONTENTS) == true
 
     private val edition: ReaderEdition =
         savedStateHandle.get<String>(Route.Reader.ARG_EDITION)?.let(ZhuanFalun::edition)
@@ -71,12 +75,19 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = placeStore.observePlace(edition.id).first()
             lastPlace = saved
+            // A book opened for the first time starts at its contents, like turning the cover.
+            if (openAtContents || saved == null) _state.update { it.copy(contentsOpen = true) }
             val chapter = saved?.let { edition.chapter(it.chapterId) } ?: edition.chapters.first()
             open(chapter, saved?.takeIf { it.chapterId == chapter.id })
         }
     }
 
+    fun showContents() = _state.update { it.copy(contentsOpen = true) }
+
+    fun hideContents() = _state.update { it.copy(contentsOpen = false) }
+
     fun openChapter(chapter: ReaderChapter, blockIndex: Int = 0) {
+        hideContents()
         if (chapter.id == _state.value.chapter?.id && _state.value.blocks.isNotEmpty()) {
             moveTo(blockIndex, 0f)
             return

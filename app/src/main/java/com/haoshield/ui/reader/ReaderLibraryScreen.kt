@@ -34,6 +34,7 @@ import com.haoshield.ui.theme.HaoTheme
 fun ReaderLibraryScreen(
     onNavigateBack: () -> Unit,
     onOpenEdition: (ReaderEdition) -> Unit,
+    onOpenContents: (ReaderEdition) -> Unit,
     viewModel: ReaderLibraryViewModel = hiltViewModel(),
 ) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
@@ -65,6 +66,7 @@ fun ReaderLibraryScreen(
             EditionEntry(
                 row = row,
                 onOpen = { onOpenEdition(row.edition) },
+                onContents = { onOpenContents(row.edition) },
                 onKeepOffline = { viewModel.keepOffline(row.edition) },
             )
             HorizontalDivider(
@@ -88,6 +90,7 @@ fun ReaderLibraryScreen(
 private fun EditionEntry(
     row: EditionRow,
     onOpen: () -> Unit,
+    onContents: () -> Unit,
     onKeepOffline: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -121,6 +124,14 @@ private fun EditionEntry(
             )
             if (row.progress > 0f) ProgressLine(row.progress)
         }
+
+        HaoTextLink(
+            text = "Contents",
+            onClick = onContents,
+            modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.ink,
+        )
 
         val offline = row.offline
         when {
