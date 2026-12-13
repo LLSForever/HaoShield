@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
     // Set when the blocking overlay asks to return to the running session.
     private val pendingOpenSession = mutableStateOf(false)
 
+    // Set when the practice's notification or lock screen controls open the app.
+    private val pendingOpenPractice = mutableStateOf(false)
+
     // Set when a printed Shield was scanned by an outside camera app and opened us via the link.
     private val pendingShieldPayload = mutableStateOf<String?>(null)
 
@@ -61,10 +64,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         pendingUnblockPackage.value = intent?.getStringExtra(EXTRA_UNBLOCK_PACKAGE)
         pendingOpenSession.value = intent?.getBooleanExtra(EXTRA_OPEN_SESSION, false) == true
+        pendingOpenPractice.value = intent?.getBooleanExtra(EXTRA_OPEN_PRACTICE, false) == true
         pendingShieldPayload.value = shieldPayloadFrom(intent)
         // Consume them so a later configuration-change recreate doesn't re-navigate or re-scan.
         intent?.removeExtra(EXTRA_UNBLOCK_PACKAGE)
         intent?.removeExtra(EXTRA_OPEN_SESSION)
+        intent?.removeExtra(EXTRA_OPEN_PRACTICE)
         intent?.data = null
         setContent {
             val themePreference by settingsRepository.observeThemePreference()
@@ -176,6 +181,18 @@ class MainActivity : ComponentActivity() {
                         pendingOpenSession.value = false
                     }
                 }
+
+                // Tapping the practice's notification returns to the practice under way.
+                val openPractice = pendingOpenPractice.value
+                LaunchedEffect(openPractice) {
+                    if (openPractice) {
+                        navController.navigate(Route.PracticeSession.path) {
+                            popUpTo(Route.Home.path) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                        pendingOpenPractice.value = false
+                    }
+                }
                 }
             }
         }
@@ -186,9 +203,11 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         pendingUnblockPackage.value = intent.getStringExtra(EXTRA_UNBLOCK_PACKAGE)
         pendingOpenSession.value = intent.getBooleanExtra(EXTRA_OPEN_SESSION, false)
+        pendingOpenPractice.value = intent.getBooleanExtra(EXTRA_OPEN_PRACTICE, false)
         pendingShieldPayload.value = shieldPayloadFrom(intent)
         intent.removeExtra(EXTRA_UNBLOCK_PACKAGE)
         intent.removeExtra(EXTRA_OPEN_SESSION)
+        intent.removeExtra(EXTRA_OPEN_PRACTICE)
         intent.data = null
     }
 
@@ -214,5 +233,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_UNBLOCK_PACKAGE = "com.haoshield.extra.UNBLOCK_PACKAGE"
         const val EXTRA_OPEN_SESSION = "com.haoshield.extra.OPEN_SESSION"
+        const val EXTRA_OPEN_PRACTICE = "com.haoshield.extra.OPEN_PRACTICE"
     }
 }

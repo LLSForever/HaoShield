@@ -77,11 +77,13 @@ exists to resist.
 
 ## What the app refuses
 
-- **No phoning home.** The app's one use of the network is the reader: it loads the
-  books from `en.falundafa.org` and `gb.falundafa.org` over HTTPS and keeps a copy on the
-  phone for reading offline. No other host is contacted, and nothing about you is sent.
-  No accounts, no analytics, no cloud. The journal, your reading place and the book copy
-  live and die on the device.
+- **No phoning home.** The app uses the network for two things, both over HTTPS. The
+  reader loads the books from `en.falundafa.org` and `gb.falundafa.org`, and Practise plays
+  the five exercises' music from `media.falundafa.org`; each can keep a copy on the phone
+  for offline use. A recording you add to a practice by link is played from the address
+  you gave. No other host is contacted, and nothing about you is sent. No accounts, no
+  analytics, no cloud. The journal, your reading place, your practices and the saved
+  copies live and die on the device.
 - **No scores.** Nothing is counted at you — no streaks, no graphs of your failures, no
   gamified virtue. The session screen shows an incense sketch, not a stopwatch to win.
 - **No shouting.** The visual language is loose hand-drawn ink lines on paper — sparse,
@@ -91,13 +93,16 @@ exists to resist.
 ## The shape of the repository
 
 - [shared/domain](shared/domain) — the principle, platform-free: session rules, the
-  Shield token, the unblock policy, the journal's season. Pure Kotlin, no Android.
+  Shield token, the unblock policy, the journal's season, and practices with their
+  presets. Pure Kotlin, no Android.
 - [shared/data](shared/data) — session management and stores built on those rules, and
   the reader's page parser. No book text is kept in this repository; the phone fetches it.
 - [shared/ui](shared/ui) — the Compose design system and the app's words (the
   introduction, the Make-Your-Shield guide), shared across platforms.
 - [app](app) — the Android body: NFC and camera scanning, the accessibility-based
-  blocking service, the overlay, the journal database.
+  blocking service, the overlay, the journal database, and the practice player. No
+  exercise music is kept in this repository; the phone fetches it (see
+  [docs/practice-sessions.md](docs/practice-sessions.md)).
 - [desktopApp](desktopApp) — the Windows body, with its own
   [README](desktopApp/README.md): the same protected time on the machine where the
   hours actually go.

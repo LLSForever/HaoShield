@@ -11,10 +11,16 @@
          backgrounded — which is exactly when a protected session wants the phone put down. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- The reader's only network use: it loads book pages from en.falundafa.org and
-         gb.falundafa.org over HTTPS and keeps a copy on the phone. No other host is contacted
-         (see ReaderHosts), and nothing about you is sent. -->
+    <!-- Two uses, both over HTTPS, and nothing about you is sent. The reader loads book pages
+         from en.falundafa.org and gb.falundafa.org (see ReaderHosts). Practise plays the
+         exercise music from media.falundafa.org, and any link you add yourself from where it
+         points (see PracticeLinks). Both keep a copy on the phone when asked. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps the practice's sound going with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Lets a practice turn Do Not Disturb on, and back off when it ends. Granted by you in
+         the system's settings; without it the practice simply leaves the phone as it is. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <uses-feature
         android:name="android.hardware.nfc"
@@ -94,6 +100,16 @@
             android:name=".data.service.SessionNotificationService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The practice's player: plays with the screen off and shows lock screen controls. -->
+        <service
+            android:name=".data.practice.PracticePlayerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -56,4 +56,16 @@ sealed class Route(val path: String) {
 
         fun createRoute(mode: ScanMode): String = "qr_scanner/${mode.name}"
     }
+
+    /** Practise: guided sessions, the five exercises among them. */
+    data object Practice : Route("practice")
+
+    data object PracticeEditor : Route("practice/edit/{routineId}") {
+        const val ARG_ROUTINE_ID = "routineId"
+
+        fun createRoute(routineId: String): String = "practice/edit/${Uri.encode(routineId)}"
+    }
+
+    /** The practice under way, wherever it was begun. */
+    data object PracticeSession : Route("practice/session")
 }

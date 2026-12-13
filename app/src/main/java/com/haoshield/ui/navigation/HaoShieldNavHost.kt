@@ -21,6 +21,9 @@ import com.haoshield.ui.onboarding.GettingStartedScreen
 import com.haoshield.ui.journal.JournalScreen
 import com.haoshield.ui.journal.UnblockAppScreen
 import com.haoshield.ui.permissions.PermissionsScreen
+import com.haoshield.ui.practice.PracticeEditorScreen
+import com.haoshield.ui.practice.PracticeListScreen
+import com.haoshield.ui.practice.PracticeSessionScreen
 import com.haoshield.ui.reader.ReaderLibraryScreen
 import com.haoshield.ui.reader.ReaderScreen
 import com.haoshield.ui.protectedscreen.ProtectedScreen
@@ -219,6 +222,34 @@ fun HaoShieldNavHost(
         ) {
             ReaderScreen(
                 onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(Route.Practice.path) {
+            PracticeListScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSession = {
+                    navController.navigate(Route.PracticeSession.path) { launchSingleTop = true }
+                },
+                onOpenEditor = { id -> navController.navigate(Route.PracticeEditor.createRoute(id)) },
+            )
+        }
+        composable(
+            route = Route.PracticeEditor.path,
+            arguments = listOf(
+                navArgument(Route.PracticeEditor.ARG_ROUTINE_ID) { type = NavType.StringType },
+            ),
+        ) {
+            PracticeEditorScreen(onNavigateBack = { navController.popBackStack() })
+        }
+        composable(Route.PracticeSession.path) {
+            PracticeSessionScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenProtected = {
+                    navController.navigate(Route.Protected.createRoute()) {
+                        popUpTo(Route.Home.path) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(
