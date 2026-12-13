@@ -212,9 +212,9 @@ fun SettingsScreen(
             },
         )
         Text(
-            text = "While a session runs, the button returns you to it. It never ends one. To use " +
-                "it, choose Hǎo Shield for the accessibility button in your phone's Accessibility " +
-                "settings.",
+            text = "Optional. To use it, turn on Hǎo Shield button in your phone's Accessibility " +
+                "settings; protected time works without it. While a session runs, the button " +
+                "returns you to it. It never ends one.",
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkSoft,
             modifier = Modifier.padding(vertical = HaoTheme.spacing.sm),

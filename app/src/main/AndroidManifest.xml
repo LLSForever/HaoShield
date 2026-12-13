@@ -102,6 +102,23 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!--
+          Optional: only for Android's floating accessibility button. Kept separate from the
+          blocking service so blocking never depends on the button being switched on.
+        -->
+        <service
+            android:name=".data.service.accessibility.AccessibilityButtonService"
+            android:exported="false"
+            android:label="@string/accessibility_button_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_button_service_config" />
+        </service>
+
         <service
             android:name=".data.service.SessionNotificationService"
             android:exported="false"
