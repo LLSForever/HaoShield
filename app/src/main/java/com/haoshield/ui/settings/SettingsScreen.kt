@@ -53,6 +53,7 @@ fun SettingsScreen(
     onNavigateToPermissions: () -> Unit,
     onNavigateToIntro: () -> Unit,
     onNavigateToBlockedApps: () -> Unit,
+    onNavigateToGong: () -> Unit,
     onLeaveWithoutShield: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -156,6 +157,10 @@ fun SettingsScreen(
             checked = uiState.quotes,
             onCheckedChange = viewModel::onToggleQuotes,
         )
+
+        // --- GONG ---
+        HaoSectionLabel("GONG", topDivider = true)
+        LinkRow(title = "Gong timer", onClick = onNavigateToGong)
 
         // --- APPEARANCE ---
         HaoSectionLabel("APPEARANCE", topDivider = true)

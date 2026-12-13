@@ -15,6 +15,13 @@
          gb.falundafa.org over HTTPS and keeps a copy on the phone. No other host is contacted
          (see ReaderHosts), and nothing about you is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The gong timer. An alarm clock alarm is the one kind Android delivers on the minute through
+         Doze, which segments five minutes apart need; on Android 12+ the person grants it from the
+         gong screen, and without it the gong still sounds, only possibly late. Boot completed puts
+         the next gong back after a restart; the wake lock holds the CPU while a gong fades. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature
         android:name="android.hardware.nfc"
@@ -94,6 +101,31 @@
             android:name=".data.service.SessionNotificationService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Sounds one gong and goes: alive only for the dozen seconds a strike takes to fade. -->
+        <service
+            android:name=".data.gong.GongPlayerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The gong's own alarm and its "silence this sitting" action. Only this app sends them. -->
+        <receiver
+            android:name=".data.gong.GongAlarmReceiver"
+            android:exported="false" />
+
+        <!-- System broadcasts after which the next gong is worked out again. All are protected
+             broadcasts only the system can send; at worst a stray one sets the same alarm again. -->
+        <receiver
+            android:name=".data.gong.GongRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

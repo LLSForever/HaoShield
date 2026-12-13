@@ -16,4 +16,15 @@
     <string name="notification_session_for">For: %1$s</string>
     <string name="notification_pause_sound">Pause sound</string>
     <string name="notification_play_sound">Play sound</string>
+
+    <string name="gong_channel_name">Gong</string>
+    <string name="gong_channel_description">What part of a gong sitting is under way. Silent itself: the gong is the sound.</string>
+    <string name="gong_notification_default_title">Gong</string>
+    <string name="gong_notification_begins_at">Begins at %1$s</string>
+    <string name="gong_notification_part">Part %1$d of %2$d</string>
+    <string name="gong_notification_part_until">%1$s · until %2$s</string>
+    <string name="gong_notification_until">Until %1$s</string>
+    <string name="gong_notification_ends">Ends %1$s</string>
+    <string name="gong_notification_finished">Finished</string>
+    <string name="gong_notification_silence">Silence this sitting</string>
 </resources>

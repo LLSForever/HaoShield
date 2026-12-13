@@ -1,6 +1,8 @@
 package com.haoshield
 
 import android.app.Application
+import com.haoshield.data.gong.GongAlarmScheduler
+import com.haoshield.data.gong.GongRepository
 import com.haoshield.data.service.SessionNotificationService
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.service.SessionManager
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class HaoShieldApplication : Application() {
@@ -18,6 +21,10 @@ class HaoShieldApplication : Application() {
     @Inject lateinit var sessionManager: SessionManager
 
     @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
+
+    @Inject lateinit var gongRepository: GongRepository
+
+    @Inject lateinit var gongAlarmScheduler: GongAlarmScheduler
 
     override fun onCreate() {
         super.onCreate()
@@ -35,5 +42,12 @@ class HaoShieldApplication : Application() {
                 }
             }
             .launchIn(applicationScope)
+
+        // The gong's next alarm, set again on every launch: a force-stop or a restore clears
+        // alarms without telling the app, and opening the app is the moment to put that right.
+        applicationScope.launch {
+            gongRepository.seedPresets()
+            gongAlarmScheduler.reschedule()
+        }
     }
 }

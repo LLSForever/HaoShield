@@ -1,0 +1,29 @@
+package com.haoshield.domain.gong
+
+import kotlinx.coroutines.flow.Flow
+
+/** Where gong schedules live. The Android app keeps them in a preferences file on the phone. */
+interface GongScheduleStore {
+
+    /** All schedules, in the order they were added. */
+    fun observeSchedules(): Flow<List<GongSchedule>>
+
+    suspend fun schedules(): List<GongSchedule>
+
+    /** Adds the schedule, or replaces the one with the same id. */
+    suspend fun save(schedule: GongSchedule)
+
+    suspend fun delete(scheduleId: String)
+
+    /**
+     * Puts the first-run presets in place once, ever. A person who deletes them is not given them
+     * back on the next launch; they can add them again from the presets list.
+     */
+    suspend fun seedPresetsOnce(seed: () -> List<GongSchedule>)
+
+    /** Sittings someone has asked to keep quiet. Keys from [GongSitting.key]. */
+    suspend fun silencedSittings(): Set<String>
+
+    /** Keeps the rest of one sitting quiet. Keys for sittings long past are let go. */
+    suspend fun silence(sittingKey: String, pruneBeforeEpochMillis: Long)
+}
