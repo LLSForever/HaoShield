@@ -40,6 +40,8 @@ data class ReaderUiState(
     val scrollTarget: ScrollTarget? = null,
     /** The table of contents is showing over the page. */
     val contentsOpen: Boolean = false,
+    /** While protected time runs, whether its sound is playing; null outside a session. */
+    val soundPlaying: Boolean? = null,
 )
 
 @HiltViewModel
@@ -49,6 +51,7 @@ class ReaderViewModel @Inject constructor(
     private val settingsStore: ReaderSettingsStore,
     private val placeStore: ReadingPlaceStore,
     private val clock: Clock,
+    private val sessionSound: SessionSound,
 ) : ViewModel() {
 
     private val openAtContents: Boolean = savedStateHandle.get<Boolean>(Route.Reader.ARG_CONTENTS) == true
@@ -68,6 +71,11 @@ class ReaderViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            sessionSound.sessionActive.collect { active ->
+                _state.update { it.copy(soundPlaying = if (active) sessionSound.isPlaying() else null) }
+            }
+        }
+        viewModelScope.launch {
             settingsStore.observeSettings(edition.language).collect { settings ->
                 _state.update { it.copy(settings = settings) }
             }
@@ -80,6 +88,17 @@ class ReaderViewModel @Inject constructor(
             val chapter = saved?.let { edition.chapter(it.chapterId) } ?: edition.chapters.first()
             open(chapter, saved?.takeIf { it.chapterId == chapter.id })
         }
+    }
+
+    fun toggleSound() {
+        if (_state.value.soundPlaying == null) return
+        val playing = sessionSound.toggle()
+        _state.update { it.copy(soundPlaying = playing) }
+    }
+
+    fun syncSound() {
+        if (_state.value.soundPlaying == null) return
+        _state.update { it.copy(soundPlaying = sessionSound.isPlaying()) }
     }
 
     fun showContents() = _state.update { it.copy(contentsOpen = true) }

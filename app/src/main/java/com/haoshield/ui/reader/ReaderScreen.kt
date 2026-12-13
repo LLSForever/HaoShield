@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.domain.reader.ReaderBlock
@@ -88,6 +90,10 @@ fun ReaderScreen(
     val dark = readerIsDark(settings.theme, systemDark)
 
     ReaderSystemBars(dark = dark, restoreDark = appDark)
+    LifecycleResumeEffect(viewModel) {
+        viewModel.syncSound()
+        onPauseOrDispose { }
+    }
 
     HaoTheme(dark = dark, colors = readerColors(settings.theme, systemDark)) {
         val listState = rememberLazyListState()
@@ -124,14 +130,18 @@ fun ReaderScreen(
                 enter = fadeIn(tween(HaoMotion.QUICK)),
                 exit = fadeOut(tween(HaoMotion.QUICK)),
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(HaoTheme.colors.paperRaised)
                         .statusBarsPadding()
                         .padding(horizontal = HaoTheme.spacing.screenH),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HaoBackLink(onClick = onNavigateBack)
+                    HaoBackLink(onClick = onNavigateBack, modifier = Modifier.weight(1f))
+                    state.soundPlaying?.let { playing ->
+                        SessionSoundToggle(isPlaying = playing, onToggle = viewModel::toggleSound)
+                    }
                 }
             }
 

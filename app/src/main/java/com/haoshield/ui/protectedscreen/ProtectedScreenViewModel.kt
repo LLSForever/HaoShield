@@ -6,6 +6,7 @@ import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.domain.model.SessionEndMethod
 import com.haoshield.domain.model.SessionEndResult
 import com.haoshield.domain.model.ShieldTokenKind
+import com.haoshield.domain.reader.ReadingIntention
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.service.ShieldTokenStore
@@ -95,7 +96,14 @@ class ProtectedScreenViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.setSessionIntention(draft)
             _uiState.update { it.copy(showIntentionPrompt = false) }
+            // Time set aside for reading or Fa study opens the books straight away.
+            if (ReadingIntention.matches(draft)) _events.send(ProtectedScreenEvent.OpenReader)
         }
+    }
+
+    /** The sound may have been paused or played from the reader; show it as it is. */
+    fun onResume() {
+        _uiState.update { it.copy(isAmbientMusicPlaying = ambientMusicPlayer.isPlaying()) }
     }
 
     fun onDismissIntentionPrompt() {
@@ -323,4 +331,5 @@ class ProtectedScreenViewModel @Inject constructor(
 sealed interface ProtectedScreenEvent {
     data object NavigateHome : ProtectedScreenEvent
     data object NavigateToReflection : ProtectedScreenEvent
+    data object OpenReader : ProtectedScreenEvent
 }
