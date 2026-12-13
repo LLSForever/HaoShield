@@ -41,6 +41,9 @@ sealed class Route(val path: String) {
 
     data object Guide : Route("guide")
 
+    /** Sites to rest in the phone's browsers, read from the address bar. */
+    data object Websites : Route("websites")
+
     /** The gong page: the play button, with the timetable behind its menu. */
     data object Gong : Route("gong")
 
