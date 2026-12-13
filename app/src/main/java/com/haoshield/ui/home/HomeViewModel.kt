@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -57,6 +59,7 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val sessionManager: SessionManager,
     shieldTokenStore: ShieldTokenStore,
+    private val startRequests: ProtectedTimeStartRequests,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(LocalHomeState())
@@ -64,7 +67,7 @@ class HomeViewModel @Inject constructor(
     private val _events = Channel<HomeEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val stateSource = combine(
         settingsRepository.observeBlockingMode(),
         sessionManager.observeSessionState(),
         shieldTokenStore.observeRegisteredTokens(),
@@ -87,14 +90,40 @@ class HomeViewModel @Inject constructor(
             isStarting = localState.isStarting,
             errorMessage = localState.errorMessage,
         )
-    }.stateIn(
+    }
+
+    val uiState: StateFlow<HomeUiState> = stateSource.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HomeUiState(),
     )
 
+    init {
+        // The accessibility button, set to begin protected time, asks for exactly what a tap on
+        // the glyph does.
+        viewModelScope.launch {
+            startRequests.isPending.filter { it }.collect {
+                if (startRequests.consume()) beginFromOutside()
+            }
+        }
+    }
+
     fun onGlyphClick() {
-        val state = uiState.value
+        beginFrom(uiState.value)
+    }
+
+    /**
+     * A start that didn't come from this screen. [uiState] may still hold its placeholder (Software
+     * Mode, no session) when the app has only just opened, which would start the wrong kind of
+     * session, so read the real state first — after any persisted session has been restored, so a
+     * running one is returned to rather than started over.
+     */
+    private suspend fun beginFromOutside() {
+        sessionManager.awaitRestored()
+        beginFrom(stateSource.first())
+    }
+
+    private fun beginFrom(state: HomeUiState) {
         when {
             state.phase == HomePhase.Active -> emit(HomeEvent.NavigateToProtected)
             state.mode == BlockingMode.SOFTWARE -> startSoftwareSession()
