@@ -1,6 +1,5 @@
 package com.haoshield.data.service.accessibility
 
-import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
@@ -9,7 +8,6 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import com.haoshield.MainActivity
-import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.service.AccessibilityAppBlockingService
 import com.haoshield.domain.service.SessionManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,8 +31,6 @@ class AppBlockingAccessibilityService : AccessibilityService() {
 
     @Inject lateinit var sessionManager: SessionManager
 
-    @Inject lateinit var settings: SettingsPreferencesDataStore
-
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onServiceConnected() {
@@ -46,13 +42,7 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         sessionManager.observeSessionState()
             .onEach { state -> if (state == null) hideBoundary() }
             .launchIn(serviceScope)
-
-        registerAccessibilityButton()
     }
-
-    // Android's floating accessibility button, when the person has given it to Hǎo Shield. Held so
-    // it can be unregistered; the controller keeps a strong reference otherwise.
-    private var accessibilityButtonCallback: AccessibilityButtonController.AccessibilityButtonCallback? = null
 
     // The package the boundary is currently covering, so we don't churn show/hide on every event.
     @Volatile private var coveredPackage: String? = null
@@ -102,10 +92,6 @@ class AppBlockingAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        accessibilityButtonCallback?.let {
-            accessibilityButtonController.unregisterAccessibilityButtonCallback(it)
-        }
-        accessibilityButtonCallback = null
         recheckJob?.cancel()
         hideBoundary()
         AccessibilityAppBlockingService.setRunning(false)
@@ -231,51 +217,6 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(MainActivity.EXTRA_UNBLOCK_PACKAGE, packageName)
-        }
-        startActivity(intent)
-    }
-
-    private fun registerAccessibilityButton() {
-        val callback = object : AccessibilityButtonController.AccessibilityButtonCallback() {
-            override fun onClicked(controller: AccessibilityButtonController) {
-                serviceScope.launch { onAccessibilityButtonClicked() }
-            }
-        }
-        accessibilityButtonController.registerAccessibilityButtonCallback(callback)
-        accessibilityButtonCallback = callback
-    }
-
-    /**
-     * The button only ever opens a door inward. During a session it returns to that session, never
-     * ends it — in Shield Mode only the Shield (or the written emergency exit) does that. Outside a
-     * session it does what the person chose in Settings.
-     */
-    private suspend fun onAccessibilityButtonClicked() {
-        // As in [BlockingPolicy]: a session persisted across a restart must be restored before we
-        // read it, or the button would offer to start a second one over it.
-        sessionManager.awaitRestored()
-        if (sessionManager.getActiveSession() != null) {
-            hideBoundary()
-            launchSession()
-            return
-        }
-        when (settings.getAccessibilityButtonAction()) {
-            AccessibilityButtonAction.OPEN_APP -> launchApp()
-            AccessibilityButtonAction.START_PROTECTED_TIME -> launchStartProtectedTime()
-        }
-    }
-
-    private fun launchApp() {
-        startActivity(
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
-
-    /** Opens Home and begins protected time there, by the same path as tapping its glyph. */
-    private fun launchStartProtectedTime() {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra(MainActivity.EXTRA_START_PROTECTED_TIME, true)
         }
         startActivity(intent)
     }
