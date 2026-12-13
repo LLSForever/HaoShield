@@ -103,7 +103,8 @@ exists to resist.
   hours actually go.
 - [docs](docs) — among them the
   [Midjourney art direction](docs/art-direction-midjourney.md) that keeps the fourteen
-  ink pieces reading as one hand.
+  ink pieces reading as one hand, and [the gong timer](docs/gong-sounds.md) with where
+  its sounds come from.
 
 ## Building
 

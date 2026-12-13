@@ -14,6 +14,8 @@ import com.haoshield.domain.model.ScanMode
 import com.haoshield.domain.model.ShieldScanResult
 import com.haoshield.ui.blockedapps.AppPickerScreen
 import com.haoshield.ui.blockedapps.BlockedAppsScreen
+import com.haoshield.ui.gong.GongEditorScreen
+import com.haoshield.ui.gong.GongListScreen
 import com.haoshield.ui.guide.MakeShieldGuideScreen
 import com.haoshield.ui.home.HomeScreen
 import com.haoshield.ui.intro.IntroScreen
@@ -103,6 +105,7 @@ fun HaoShieldNavHost(
                 onNavigateToPermissions = { navController.navigate(Route.Permissions.path) },
                 onNavigateToIntro = { navController.navigate(Route.Intro.path) },
                 onNavigateToBlockedApps = { navController.navigate(Route.BlockedApps.path) },
+                onNavigateToGong = { navController.navigate(Route.Gong.path) },
                 // The door reuses the session's own without-your-Shield flow rather than a
                 // second copy of it living here.
                 onLeaveWithoutShield = {
@@ -204,6 +207,24 @@ fun HaoShieldNavHost(
                 onNavigateToScanner = { mode ->
                     navController.navigate(Route.QrScanner.createRoute(mode))
                 },
+            )
+        }
+        composable(Route.Gong.path) {
+            GongListScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSchedule = { id ->
+                    navController.navigate(Route.GongEditor.createRoute(id)) { launchSingleTop = true }
+                },
+            )
+        }
+        composable(
+            route = Route.GongEditor.path,
+            arguments = listOf(
+                navArgument(Route.GongEditor.ARG_SCHEDULE_ID) { type = NavType.StringType },
+            ),
+        ) {
+            GongEditorScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable(Route.ReaderLibrary.path) {
