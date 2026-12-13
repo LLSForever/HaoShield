@@ -21,6 +21,8 @@ import com.haoshield.ui.onboarding.GettingStartedScreen
 import com.haoshield.ui.journal.JournalScreen
 import com.haoshield.ui.journal.UnblockAppScreen
 import com.haoshield.ui.permissions.PermissionsScreen
+import com.haoshield.ui.reader.ReaderLibraryScreen
+import com.haoshield.ui.reader.ReaderScreen
 import com.haoshield.ui.protectedscreen.ProtectedScreen
 import com.haoshield.ui.reflection.ReflectionScreen
 import com.haoshield.ui.scanner.QrScannerScreen
@@ -199,6 +201,24 @@ fun HaoShieldNavHost(
                 onNavigateToScanner = { mode ->
                     navController.navigate(Route.QrScanner.createRoute(mode))
                 },
+            )
+        }
+        composable(Route.ReaderLibrary.path) {
+            ReaderLibraryScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEdition = { edition ->
+                    navController.navigate(Route.Reader.createRoute(edition.id))
+                },
+            )
+        }
+        composable(
+            route = Route.Reader.path,
+            arguments = listOf(
+                navArgument(Route.Reader.ARG_EDITION) { type = NavType.StringType },
+            ),
+        ) {
+            ReaderScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable(

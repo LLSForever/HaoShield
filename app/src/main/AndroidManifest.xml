@@ -11,6 +11,10 @@
          backgrounded — which is exactly when a protected session wants the phone put down. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The reader's only network use: it loads book pages from en.falundafa.org and
+         gb.falundafa.org over HTTPS and keeps a copy on the phone. No other host is contacted
+         (see ReaderHosts), and nothing about you is sent. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature
         android:name="android.hardware.nfc"
@@ -37,6 +41,7 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/backup_rules"
         android:fullBackupContent="@xml/backup_rules_legacy"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

@@ -15,6 +15,8 @@ kotlin {
 
 dependencies {
     api(project(":shared:domain"))
+    // Turns a book page from the site into paragraphs. Plain Java, MIT licence.
+    implementation(libs.jsoup)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

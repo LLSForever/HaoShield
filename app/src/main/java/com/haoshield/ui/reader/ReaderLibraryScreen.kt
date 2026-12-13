@@ -1,0 +1,172 @@
+package com.haoshield.ui.reader
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.haoshield.domain.reader.ReaderEdition
+import com.haoshield.ui.components.HaoBackLink
+import com.haoshield.ui.components.HaoTextLink
+import com.haoshield.ui.theme.HaoTheme
+
+/** The reader's front page: the book, its two editions, and where you are in each. */
+@Composable
+fun ReaderLibraryScreen(
+    onNavigateBack: () -> Unit,
+    onOpenEdition: (ReaderEdition) -> Unit,
+    viewModel: ReaderLibraryViewModel = hiltViewModel(),
+) {
+    val rows by viewModel.rows.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = HaoTheme.spacing.screenH),
+    ) {
+        HaoBackLink(onClick = onNavigateBack)
+
+        Text(
+            text = "Read",
+            modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.sm),
+            style = HaoTheme.type.display,
+            color = HaoTheme.colors.ink,
+        )
+        Text(
+            text = "Zhuan Falun, opened where you left off.",
+            modifier = Modifier.padding(bottom = HaoTheme.spacing.xl),
+            style = HaoTheme.type.body,
+            color = HaoTheme.colors.inkSoft,
+        )
+
+        rows.forEach { row ->
+            EditionEntry(
+                row = row,
+                onOpen = { onOpenEdition(row.edition) },
+                onKeepOffline = { viewModel.keepOffline(row.edition) },
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = HaoTheme.spacing.lg),
+                color = HaoTheme.colors.stone,
+            )
+        }
+
+        // Plainly said, because the app otherwise never touches the network.
+        Text(
+            text = "The books are loaded from falundafa.org when you open them, and the copy " +
+                "is kept only on this phone. Nothing about you is sent.",
+            modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.lg),
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkFaint,
+        )
+    }
+}
+
+@Composable
+private fun EditionEntry(
+    row: EditionRow,
+    onOpen: () -> Unit,
+    onKeepOffline: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = "Open ${row.edition.bookTitle}",
+                    onClick = onOpen,
+                ),
+        ) {
+            Text(
+                text = row.edition.bookTitle,
+                style = HaoTheme.type.heading,
+                color = HaoTheme.colors.ink,
+            )
+            Text(
+                text = row.edition.editionLabel,
+                modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+            )
+            Text(
+                text = row.resumeChapterTitle?.let { "Continue · $it" } ?: "Begin",
+                modifier = Modifier.padding(top = HaoTheme.spacing.md),
+                style = HaoTheme.type.body,
+                color = HaoTheme.colors.ink,
+            )
+            if (row.progress > 0f) ProgressLine(row.progress)
+        }
+
+        val offline = row.offline
+        when {
+            offline == null -> Unit
+            offline.saving -> Text(
+                text = "Saving to this phone · ${offline.saved} of ${offline.total}",
+                modifier = Modifier.padding(top = HaoTheme.spacing.md),
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+            )
+            offline.complete -> Text(
+                text = "Kept on this phone, for reading offline",
+                modifier = Modifier.padding(top = HaoTheme.spacing.md),
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+            )
+            else -> HaoTextLink(
+                text = if (offline.failed) {
+                    "The site couldn't be reached. Try saving again"
+                } else {
+                    "Keep the whole book on this phone"
+                },
+                onClick = onKeepOffline,
+                modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.ink,
+            )
+        }
+    }
+}
+
+/** A thin seal-red line: how far through the book your place is. */
+@Composable
+private fun ProgressLine(progress: Float) {
+    Box(
+        modifier = Modifier
+            .padding(top = HaoTheme.spacing.sm)
+            .fillMaxWidth()
+            .height(2.dp)
+            .background(HaoTheme.colors.stone),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .background(HaoTheme.colors.seal),
+        )
+    }
+}

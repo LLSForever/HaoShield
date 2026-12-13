@@ -41,6 +41,16 @@ sealed class Route(val path: String) {
 
     data object Guide : Route("guide")
 
+    /** The reader's front page: the book and its editions. */
+    data object ReaderLibrary : Route("reader")
+
+    /** One edition, opened at your saved place. */
+    data object Reader : Route("reader/{editionId}") {
+        const val ARG_EDITION = "editionId"
+
+        fun createRoute(editionId: String): String = "reader/${Uri.encode(editionId)}"
+    }
+
     data object QrScanner : Route("qr_scanner/{scanMode}") {
         const val ARG_SCAN_MODE = "scanMode"
 

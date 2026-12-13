@@ -77,9 +77,11 @@ exists to resist.
 
 ## What the app refuses
 
-- **No network.** The Android manifest requests no `INTERNET` permission; the app
-  *cannot* phone home. No accounts, no analytics, no cloud. The journal lives and dies
-  on the device.
+- **No phoning home.** The app's one use of the network is the reader: it loads the
+  books from `en.falundafa.org` and `gb.falundafa.org` over HTTPS and keeps a copy on the
+  phone for reading offline. No other host is contacted, and nothing about you is sent.
+  No accounts, no analytics, no cloud. The journal, your reading place and the book copy
+  live and die on the device.
 - **No scores.** Nothing is counted at you — no streaks, no graphs of your failures, no
   gamified virtue. The session screen shows an incense sketch, not a stopwatch to win.
 - **No shouting.** The visual language is loose hand-drawn ink lines on paper — sparse,
@@ -90,7 +92,8 @@ exists to resist.
 
 - [shared/domain](shared/domain) — the principle, platform-free: session rules, the
   Shield token, the unblock policy, the journal's season. Pure Kotlin, no Android.
-- [shared/data](shared/data) — session management and stores built on those rules.
+- [shared/data](shared/data) — session management and stores built on those rules, and
+  the reader's page parser. No book text is kept in this repository; the phone fetches it.
 - [shared/ui](shared/ui) — the Compose design system and the app's words (the
   introduction, the Make-Your-Shield guide), shared across platforms.
 - [app](app) — the Android body: NFC and camera scanning, the accessibility-based

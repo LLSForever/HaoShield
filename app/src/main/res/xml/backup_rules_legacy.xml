@@ -6,4 +6,5 @@
 <full-backup-content>
     <exclude domain="file" path="datastore/session_preferences.preferences_pb" />
     <exclude domain="file" path="datastore/shield_preferences.preferences_pb" />
+    <exclude domain="file" path="datastore/reader_preferences.preferences_pb" />
 </full-backup-content>

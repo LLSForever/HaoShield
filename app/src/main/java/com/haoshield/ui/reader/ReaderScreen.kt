@@ -1,0 +1,343 @@
+package com.haoshield.ui.reader
+
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.haoshield.domain.reader.ReaderBlock
+import com.haoshield.domain.reader.ReaderSettings
+import com.haoshield.domain.reader.sections
+import com.haoshield.ui.components.HaoBackLink
+import com.haoshield.ui.components.HaoTextLink
+import com.haoshield.ui.theme.HaoMotion
+import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.theme.LocalHaoIsDark
+import com.haoshield.ui.theme.ReaderTextStyles
+import com.haoshield.ui.theme.readerColors
+import com.haoshield.ui.theme.readerIsDark
+import com.haoshield.ui.theme.readerMargin
+import com.haoshield.ui.theme.readerTextStyles
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * The reading page. Nothing on it but the words until you tap; one tap brings up the controls,
+ * and another puts them away.
+ *
+ * The text cannot be selected or copied. The site's terms don't allow its words to be copied,
+ * and a reader that only shows them keeps within that.
+ */
+@Composable
+fun ReaderScreen(
+    onNavigateBack: () -> Unit,
+    viewModel: ReaderViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val settings = state.settings
+    val appDark = LocalHaoIsDark.current
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = readerIsDark(settings.theme, systemDark)
+
+    ReaderSystemBars(dark = dark, restoreDark = appDark)
+
+    HaoTheme(dark = dark, colors = readerColors(settings.theme, systemDark)) {
+        val listState = rememberLazyListState()
+        var controlsVisible by rememberSaveable { mutableStateOf(false) }
+        var contentsVisible by rememberSaveable { mutableStateOf(false) }
+        val styles = readerTextStyles(state.edition.language, settings)
+
+        ScrollToTarget(state.scrollTarget, listState)
+        SavePlaceWhileReading(state.blocks, listState, viewModel::onPositionSettled)
+
+        BackHandler(enabled = contentsVisible || controlsVisible) {
+            if (contentsVisible) contentsVisible = false else controlsVisible = false
+        }
+
+        Box(modifier = Modifier.fillMaxSize().background(HaoTheme.colors.paper)) {
+            when {
+                state.loading -> Quiet("Opening ${state.chapter?.title.orEmpty()}…")
+                state.unavailable -> Unavailable(onRetry = viewModel::retry, onBack = onNavigateBack)
+                else -> ChapterText(
+                    blocks = state.blocks,
+                    styles = styles,
+                    settings = settings,
+                    listState = listState,
+                    nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
+                    onNextChapter = viewModel::openNextChapter,
+                    onTap = { controlsVisible = !controlsVisible },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = controlsVisible && !contentsVisible,
+                modifier = Modifier.align(Alignment.TopStart),
+                enter = fadeIn(tween(HaoMotion.QUICK)),
+                exit = fadeOut(tween(HaoMotion.QUICK)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(HaoTheme.colors.paperRaised)
+                        .statusBarsPadding()
+                        .padding(horizontal = HaoTheme.spacing.screenH),
+                ) {
+                    HaoBackLink(onClick = onNavigateBack)
+                }
+            }
+
+            AnimatedVisibility(
+                visible = controlsVisible && !contentsVisible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(HaoMotion.STANDARD)) { it } + fadeIn(tween(HaoMotion.STANDARD)),
+                exit = slideOutVertically(tween(HaoMotion.STANDARD)) { it } + fadeOut(tween(HaoMotion.STANDARD)),
+            ) {
+                ReaderControls(
+                    chapterTitle = state.chapter?.title.orEmpty(),
+                    settings = settings,
+                    onChange = viewModel::updateSettings,
+                    onOpenContents = { contentsVisible = true },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = contentsVisible,
+                enter = fadeIn(tween(HaoMotion.STANDARD)),
+                exit = fadeOut(tween(HaoMotion.STANDARD)),
+            ) {
+                val currentSection by remember(state.blocks) {
+                    derivedStateOf { state.blocks.getOrNull(listState.firstVisibleItemIndex)?.section }
+                }
+                ReaderContents(
+                    edition = state.edition,
+                    currentChapterId = state.chapter?.id,
+                    currentSections = state.blocks.sections(),
+                    currentSection = currentSection,
+                    onClose = { contentsVisible = false },
+                    onOpenChapter = { chapter ->
+                        contentsVisible = false
+                        controlsVisible = false
+                        viewModel.openChapter(chapter)
+                    },
+                    onOpenSection = { section ->
+                        contentsVisible = false
+                        controlsVisible = false
+                        state.chapter?.let { viewModel.openChapter(it, section.blockIndex) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChapterText(
+    blocks: List<ReaderBlock>,
+    styles: ReaderTextStyles,
+    settings: ReaderSettings,
+    listState: LazyListState,
+    nextChapterTitle: String?,
+    onNextChapter: () -> Unit,
+    onTap: () -> Unit,
+) {
+    val margin = readerMargin(settings.margin)
+    val density = LocalDensity.current
+    val paragraphGap = with(density) { styles.paragraphGap.toDp() }
+    val headingGap = with(density) { styles.paragraph.lineHeight.toDp() }
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) },
+        contentPadding = PaddingValues(
+            start = margin,
+            end = margin,
+            top = top + HaoTheme.spacing.xl,
+            bottom = bottom + HaoTheme.spacing.xxl,
+        ),
+    ) {
+        itemsIndexed(blocks, key = { _, block -> block.index }) { _, block ->
+            when (block.kind) {
+                ReaderBlock.Kind.CHAPTER_TITLE -> Text(
+                    text = block.text,
+                    style = styles.chapterTitle,
+                    color = HaoTheme.colors.ink,
+                    modifier = Modifier.padding(bottom = HaoTheme.spacing.xl),
+                )
+                ReaderBlock.Kind.HEADING -> Text(
+                    text = block.text,
+                    style = styles.heading,
+                    color = HaoTheme.colors.ink,
+                    modifier = Modifier.padding(top = headingGap, bottom = headingGap / 2),
+                )
+                ReaderBlock.Kind.PARAGRAPH -> Text(
+                    text = block.text,
+                    style = styles.paragraph,
+                    color = HaoTheme.colors.ink,
+                    modifier = Modifier.padding(bottom = paragraphGap),
+                )
+            }
+        }
+        item(key = "end") {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = HaoTheme.spacing.xxl)) {
+                if (nextChapterTitle != null) {
+                    HaoTextLink(
+                        text = "Next · $nextChapterTitle",
+                        onClick = onNextChapter,
+                        style = HaoTheme.type.body,
+                        color = HaoTheme.colors.ink,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Moves the list to a saved place, then into the paragraph by the saved fraction. */
+@Composable
+private fun ScrollToTarget(target: ScrollTarget?, listState: LazyListState) {
+    LaunchedEffect(target?.token) {
+        val t = target ?: return@LaunchedEffect
+        listState.scrollToItem(t.blockIndex)
+        if (t.offsetFraction > 0f) {
+            val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == t.blockIndex }?.size ?: 0
+            if (size > 0) listState.scrollToItem(t.blockIndex, (size * t.offsetFraction).toInt())
+        }
+    }
+}
+
+/**
+ * Keeps your place: a second after scrolling stops, and again whenever the app goes to the
+ * background, so a closed app or a flat battery loses nothing.
+ */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
+@Composable
+private fun SavePlaceWhileReading(
+    blocks: List<ReaderBlock>,
+    listState: LazyListState,
+    onSettled: (Int, Float) -> Unit,
+) {
+    val save by rememberUpdatedState(onSettled)
+    fun current(): Pair<Int, Float>? {
+        if (blocks.isEmpty()) return null
+        val index = listState.firstVisibleItemIndex
+        if (index !in blocks.indices) return null
+        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
+        val fraction = if (size > 0) listState.firstVisibleItemScrollOffset.toFloat() / size else 0f
+        return index to fraction
+    }
+
+    LaunchedEffect(blocks, listState) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .distinctUntilChanged()
+            .debounce(SAVE_DELAY_MS)
+            .collectLatest { current()?.let { (i, f) -> save(i, f) } }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, blocks) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) current()?.let { (i, f) -> save(i, f) }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/** System bar icons follow the page's ground while reading, and go back to the app's after. */
+@Composable
+private fun ReaderSystemBars(dark: Boolean, restoreDark: Boolean) {
+    val activity = LocalContext.current as? ComponentActivity ?: return
+    DisposableEffect(dark, restoreDark) {
+        activity.applyBars(dark)
+        onDispose { activity.applyBars(restoreDark) }
+    }
+}
+
+private fun ComponentActivity.applyBars(dark: Boolean) {
+    val style = if (dark) {
+        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+    } else {
+        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    }
+    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+}
+
+@Composable
+private fun Quiet(text: String) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text = text, style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
+    }
+}
+
+@Composable
+private fun Unavailable(onRetry: () -> Unit, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = HaoTheme.spacing.screenH),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "This chapter isn't on your phone yet, and the site can't be reached just now.",
+            style = HaoTheme.type.body,
+            color = HaoTheme.colors.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))
+        HaoTextLink(text = "Try again", onClick = onRetry, style = HaoTheme.type.body)
+        HaoTextLink(text = "Back", onClick = onBack, style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
+    }
+}
+
+private const val SAVE_DELAY_MS = 1_000L
