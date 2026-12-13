@@ -1,0 +1,89 @@
+package com.haoshield.data.gong
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.haoshield.domain.gong.GongSchedule
+import com.haoshield.domain.gong.GongScheduleCodec
+import com.haoshield.domain.gong.GongScheduleStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.gongDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "gong_preferences",
+)
+
+/**
+ * The gong schedules, kept on the phone. They are settings like any other, so unlike the live
+ * session they are allowed to travel in a backup to a new phone.
+ */
+@Singleton
+class GongPreferencesDataStore @Inject constructor(
+    @ApplicationContext context: Context,
+) : GongScheduleStore {
+
+    private val dataStore = context.gongDataStore
+
+    override fun observeSchedules(): Flow<List<GongSchedule>> =
+        dataStore.data.map { GongScheduleCodec.decode(it[SCHEDULES]) }.distinctUntilChanged()
+
+    override suspend fun schedules(): List<GongSchedule> = observeSchedules().first()
+
+    override suspend fun save(schedule: GongSchedule) {
+        dataStore.edit { prefs ->
+            val current = GongScheduleCodec.decode(prefs[SCHEDULES])
+            val updated = if (current.any { it.id == schedule.id }) {
+                current.map { if (it.id == schedule.id) schedule else it }
+            } else {
+                current + schedule
+            }
+            prefs[SCHEDULES] = GongScheduleCodec.encode(updated)
+        }
+    }
+
+    override suspend fun delete(scheduleId: String) {
+        dataStore.edit { prefs ->
+            val current = GongScheduleCodec.decode(prefs[SCHEDULES])
+            prefs[SCHEDULES] = GongScheduleCodec.encode(current.filterNot { it.id == scheduleId })
+        }
+    }
+
+    override suspend fun seedPresetsOnce(seed: () -> List<GongSchedule>) {
+        dataStore.edit { prefs ->
+            if (prefs[SEEDED] == true) return@edit
+            val current = GongScheduleCodec.decode(prefs[SCHEDULES])
+            prefs[SCHEDULES] = GongScheduleCodec.encode(current + seed())
+            prefs[SEEDED] = true
+        }
+    }
+
+    override suspend fun silencedSittings(): Set<String> =
+        dataStore.data.first()[SILENCED].orEmpty()
+
+    override suspend fun silence(sittingKey: String, pruneBeforeEpochMillis: Long) {
+        dataStore.edit { prefs ->
+            // A key is "scheduleId@startMillis"; once its sitting is long over it can go.
+            val kept = prefs[SILENCED].orEmpty().filter { key ->
+                val start = key.substringAfterLast('@').toLongOrNull() ?: return@filter false
+                start >= pruneBeforeEpochMillis
+            }
+            prefs[SILENCED] = (kept + sittingKey).toSet()
+        }
+    }
+
+    private companion object {
+        val SCHEDULES = stringPreferencesKey("schedules")
+        val SEEDED = booleanPreferencesKey("presets_seeded")
+        val SILENCED = stringSetPreferencesKey("silenced_sittings")
+    }
+}

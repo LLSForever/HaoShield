@@ -1,0 +1,145 @@
+package com.haoshield.data.gong
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.haoshield.domain.gong.GongPlanner
+import com.haoshield.domain.gong.GongRingKind
+import dagger.hilt.android.EntryPointAccessors
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+/**
+ * Where the gong's alarm lands, and where "silence this sitting" is pressed.
+ *
+ * On a ring it first sets the alarm for the ring after, so nothing that goes wrong while sounding
+ * this one can stop the next, then hands the strike to [GongPlayerService].
+ */
+class GongAlarmReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val deps = EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            GongEntryPoint::class.java,
+        )
+        val pending = goAsync()
+        deps.scope().launch {
+            try {
+                when (intent.action) {
+                    ACTION_RING -> ring(context, deps, intent.getLongExtra(EXTRA_AT, 0L))
+                    ACTION_SILENCE -> silence(context, deps, intent.getStringExtra(EXTRA_SITTING_KEY))
+                }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private suspend fun ring(context: Context, deps: GongEntryPoint, atMillis: Long) {
+        val now = Instant.now()
+        val at = Instant.ofEpochMilli(atMillis)
+        val late = Duration.between(at, now) > LATE_LIMIT
+
+        val schedules = deps.store().schedules()
+        val rings = GongPlanner.ringsAt(
+            schedules = schedules,
+            at = at,
+            phoneZone = ZoneId.systemDefault(),
+            silencedSittings = deps.store().silencedSittings(),
+        )
+
+        // A late alarm (the phone was off, or Android held it back) sets the next one from now,
+        // so a run of missed rings isn't sounded one after another.
+        deps.scheduler().reschedule(after = if (late) now else at)
+        if (late) return
+
+        // Two schedules falling together sound once: the first one's gong, the first one's notice.
+        val ring = rings.firstOrNull() ?: return
+        val schedule = schedules.firstOrNull { it.id == ring.scheduleId } ?: return
+        val notice = GongNotice.of(context, ring, schedule)
+        val audible = rings.any { r ->
+            val s = schedules.firstOrNull { it.id == r.scheduleId } ?: return@any false
+            deps.player().shouldSound(s.ringWhenSilent)
+        }
+        // The warning before a sitting is a softer strike than the sitting itself.
+        val volume = schedule.volume * if (ring.kind == GongRingKind.PRE_ALERT) PRE_ALERT_SCALE else 1f
+
+        val started = GongPlayerService.start(context, notice, schedule.sound, volume, audible)
+        if (started) return
+
+        // Android refused the service (an inexact alarm can't start one from the background).
+        // Post the notice and sound the gong from here: the receiver is given enough time.
+        GongNotifications.post(context, notice)
+        if (audible) {
+            withTimeoutOrNull(FALLBACK_SOUND_MILLIS) {
+                suspendCancellableCoroutine { done ->
+                    deps.player().strike(schedule.sound, volume) {
+                        if (done.isActive) done.resume(Unit)
+                    }
+                }
+            }
+        }
+        if (notice.dismissAfterSound) GongNotifications.cancel(context)
+    }
+
+    private suspend fun silence(context: Context, deps: GongEntryPoint, sittingKey: String?) {
+        if (sittingKey == null) return
+        deps.player().stopAll()
+        GongPlayerService.stop(context)
+        deps.store().silence(
+            sittingKey = sittingKey,
+            pruneBeforeEpochMillis = System.currentTimeMillis() - Duration.ofDays(2).toMillis(),
+        )
+        deps.scheduler().reschedule()
+    }
+
+    companion object {
+        const val ACTION_RING = "com.haoshield.action.GONG_RING"
+        const val ACTION_SILENCE = "com.haoshield.action.GONG_SILENCE"
+        const val EXTRA_AT = "gong.at"
+        const val EXTRA_SITTING_KEY = "gong.sitting"
+
+        /** A ring this late has missed its moment; it is let go rather than sounded. */
+        private val LATE_LIMIT: Duration = Duration.ofMinutes(2)
+        private const val PRE_ALERT_SCALE = 0.55f
+        private const val FALLBACK_SOUND_MILLIS = 9_000L
+    }
+}
+
+/**
+ * The system's hints that the next gong's moment may have moved: a reboot, a new clock time or
+ * time zone, an app update, or the exact-alarm permission being granted or taken away.
+ */
+class GongRescheduleReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action !in HANDLED) return
+        val deps = EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            GongEntryPoint::class.java,
+        )
+        val pending = goAsync()
+        deps.scope().launch {
+            try {
+                deps.scheduler().reschedule()
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private companion object {
+        val HANDLED = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+        )
+    }
+}

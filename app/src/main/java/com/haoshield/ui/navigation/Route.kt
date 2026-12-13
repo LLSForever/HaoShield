@@ -41,6 +41,16 @@ sealed class Route(val path: String) {
 
     data object Guide : Route("guide")
 
+    /** The gong timer's schedules. */
+    data object Gong : Route("gong")
+
+    /** One gong schedule, opened for editing. */
+    data object GongEditor : Route("gong/{scheduleId}") {
+        const val ARG_SCHEDULE_ID = "scheduleId"
+
+        fun createRoute(scheduleId: String): String = "gong/${Uri.encode(scheduleId)}"
+    }
+
     /** The reader's front page: the book and its editions. */
     data object ReaderLibrary : Route("reader")
 
