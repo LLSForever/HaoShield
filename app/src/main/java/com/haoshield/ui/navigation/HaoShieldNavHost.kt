@@ -150,6 +150,9 @@ fun HaoShieldNavHost(
                 onNavigateToScanner = {
                     navController.navigate(Route.QrScanner.createRoute(ScanMode.SESSION))
                 },
+                onNavigateToReader = {
+                    navController.navigate(Route.ReaderLibrary.path) { launchSingleTop = true }
+                },
             )
         }
         composable(

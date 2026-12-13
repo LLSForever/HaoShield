@@ -13,6 +13,13 @@ class AmbientMusicPlayer @Inject constructor(
 ) {
     private var mediaPlayer: MediaPlayer? = null
 
+    /**
+     * The session that has already had its automatic start. The protected screen is rebuilt each
+     * time a blocked app sends you back to it, and without this it would start the sound again
+     * after you'd paused it.
+     */
+    private var startedForSession: Long? = null
+
     fun isPlaying(): Boolean = mediaPlayer?.isPlaying == true
 
     fun play() {
@@ -25,6 +32,17 @@ class AmbientMusicPlayer @Inject constructor(
         if (!player.isPlaying) {
             runCatching { player.start() }
         }
+    }
+
+    /**
+     * Starts the sound once at the beginning of a session. After that only your own play or pause
+     * changes it, however often the protected screen comes back. Returns whether it started.
+     */
+    fun playAtSessionStart(sessionId: Long): Boolean {
+        if (startedForSession == sessionId) return false
+        startedForSession = sessionId
+        if (!isPlaying()) play()
+        return isPlaying()
     }
 
     fun pause() {

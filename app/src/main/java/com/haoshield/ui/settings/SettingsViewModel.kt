@@ -3,6 +3,8 @@ package com.haoshield.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.blocking.StrictBlockingController
+import com.haoshield.data.focus.DoNotDisturbPreferences
+import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.root.RootShell
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.SessionMode
@@ -14,6 +16,7 @@ import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.service.ShieldTokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -41,6 +44,12 @@ data class SettingsUiState(
     val hasAnyToken: Boolean get() = hasNfcToken || hasQrToken
 }
 
+/** Do Not Disturb during protected time: whether you chose it, and whether the phone allows it. */
+data class DoNotDisturbSetting(
+    val enabled: Boolean = false,
+    val accessGranted: Boolean = false,
+)
+
 private data class SessionToggles(
     val ambient: Boolean,
     val quotes: Boolean,
@@ -56,7 +65,21 @@ class SettingsViewModel @Inject constructor(
     shieldTokenStore: ShieldTokenStore,
     blockingRepository: BlockingRepository,
     sessionManager: SessionManager,
+    private val doNotDisturbPreferences: DoNotDisturbPreferences,
+    private val doNotDisturb: ProtectedTimeDoNotDisturb,
 ) : ViewModel() {
+
+    private val doNotDisturbAccess = MutableStateFlow(doNotDisturb.isAccessGranted())
+
+    val doNotDisturbSetting: StateFlow<DoNotDisturbSetting> = combine(
+        doNotDisturbPreferences.observeEnabled(),
+        doNotDisturbAccess,
+    ) { enabled, access -> DoNotDisturbSetting(enabled, access) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DoNotDisturbSetting(accessGranted = doNotDisturbAccess.value),
+        )
 
     // Passive check (no su invocation, no root prompt) — just whether Strict mode can be offered.
     private val rootAvailable: Boolean = rootShell.isRootBinaryPresent()
@@ -100,6 +123,23 @@ class SettingsViewModel @Inject constructor(
     fun onToggleAmbientSound(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAmbientSoundEnabled(enabled) }
     }
+
+    /**
+     * Turning it on without access saves the choice and returns true, so the screen can open the
+     * phone's Do Not Disturb access list. It takes effect once access is granted.
+     */
+    fun onToggleDoNotDisturb(enabled: Boolean): Boolean {
+        viewModelScope.launch { doNotDisturbPreferences.setEnabled(enabled) }
+        return enabled && !doNotDisturb.isAccessGranted()
+    }
+
+    /** Back from the phone's settings: access may have changed, so look again and apply it. */
+    fun onResume() {
+        doNotDisturbAccess.value = doNotDisturb.isAccessGranted()
+        doNotDisturb.reapply()
+    }
+
+    fun doNotDisturbAccessIntent() = doNotDisturb.accessSettingsIntent()
 
     fun onToggleQuotes(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setQuotesEnabled(enabled) }

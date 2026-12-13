@@ -6,6 +6,7 @@ import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.domain.model.SessionEndMethod
 import com.haoshield.domain.model.SessionEndResult
 import com.haoshield.domain.model.ShieldTokenKind
+import com.haoshield.domain.reader.ReadingIntention
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.service.ShieldTokenStore
@@ -62,11 +63,14 @@ class ProtectedScreenViewModel @Inject constructor(
     private fun applySessionDefaults() {
         viewModelScope.launch {
             quotesEnabled = settingsRepository.observeQuotesEnabled().first()
-            // Start ambient sound automatically if the user has it on by default.
-            if (settingsRepository.observeAmbientSoundEnabled().first() && !ambientMusicPlayer.isPlaying()) {
-                ambientMusicPlayer.play()
-                _uiState.update { it.copy(isAmbientMusicPlaying = true) }
+            // Start ambient sound automatically if the user has it on by default, but only once a
+            // session: this screen is rebuilt when a blocked app sends you back, and a sound you
+            // paused should stay paused.
+            val session = sessionManager.getActiveSession()
+            if (session != null && settingsRepository.observeAmbientSoundEnabled().first()) {
+                ambientMusicPlayer.playAtSessionStart(session.id)
             }
+            _uiState.update { it.copy(isAmbientMusicPlaying = ambientMusicPlayer.isPlaying()) }
         }
     }
 
@@ -95,7 +99,14 @@ class ProtectedScreenViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.setSessionIntention(draft)
             _uiState.update { it.copy(showIntentionPrompt = false) }
+            // Time set aside for reading or Fa study opens the books straight away.
+            if (ReadingIntention.matches(draft)) _events.send(ProtectedScreenEvent.OpenReader)
         }
+    }
+
+    /** The sound may have been paused or played from the reader; show it as it is. */
+    fun onResume() {
+        _uiState.update { it.copy(isAmbientMusicPlaying = ambientMusicPlayer.isPlaying()) }
     }
 
     fun onDismissIntentionPrompt() {
@@ -323,4 +334,5 @@ class ProtectedScreenViewModel @Inject constructor(
 sealed interface ProtectedScreenEvent {
     data object NavigateHome : ProtectedScreenEvent
     data object NavigateToReflection : ProtectedScreenEvent
+    data object OpenReader : ProtectedScreenEvent
 }

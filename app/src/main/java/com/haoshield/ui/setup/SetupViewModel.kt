@@ -2,6 +2,8 @@ package com.haoshield.ui.setup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoshield.data.focus.DoNotDisturbPreferences
+import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.permission.ShieldPermissions
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.domain.usecase.StartSessionUseCase
@@ -18,6 +20,8 @@ import kotlinx.coroutines.launch
 data class SetupUiState(
     val isAccessibilityEnabled: Boolean = false,
     val canDrawOverlay: Boolean = false,
+    /** Optional: lets protected time turn on Do Not Disturb. Not needed to begin. */
+    val doNotDisturbAccess: Boolean = false,
     val isStartingSession: Boolean = false,
 ) {
     val isReady: Boolean get() = isAccessibilityEnabled && canDrawOverlay
@@ -27,6 +31,8 @@ data class SetupUiState(
 class SetupViewModel @Inject constructor(
     private val shieldPermissions: ShieldPermissions,
     private val startSessionUseCase: StartSessionUseCase,
+    private val doNotDisturb: ProtectedTimeDoNotDisturb,
+    private val doNotDisturbPreferences: DoNotDisturbPreferences,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SetupUiState())
@@ -41,8 +47,17 @@ class SetupViewModel @Inject constructor(
             it.copy(
                 isAccessibilityEnabled = shieldPermissions.isAccessibilityServiceEnabled(),
                 canDrawOverlay = shieldPermissions.canDrawOverlay(),
+                doNotDisturbAccess = doNotDisturb.isAccessGranted(),
             )
         }
+    }
+
+    /**
+     * Asking for Do Not Disturb access here is choosing it, so this also turns the setting on.
+     * Returns the phone's settings page to open.
+     */
+    fun onChooseDoNotDisturb() = doNotDisturb.accessSettingsIntent().also {
+        viewModelScope.launch { doNotDisturbPreferences.setEnabled(true) }
     }
 
     fun onStartSoftwareSession() {

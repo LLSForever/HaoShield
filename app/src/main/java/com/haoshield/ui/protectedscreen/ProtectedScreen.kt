@@ -8,9 +8,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,10 +23,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -61,8 +61,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import kotlin.math.roundToInt
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.domain.model.SessionMode
@@ -71,6 +71,7 @@ import com.haoshield.ui.components.HaoSecondaryButton
 import com.haoshield.ui.components.HaoTextField
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
@@ -79,6 +80,7 @@ fun ProtectedScreen(
     onNavigateHome: () -> Unit,
     onNavigateToReflection: () -> Unit,
     onNavigateToScanner: () -> Unit,
+    onNavigateToReader: () -> Unit,
     viewModel: ProtectedScreenViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -88,11 +90,17 @@ fun ProtectedScreen(
         if (openEmergencyExit) viewModel.onRequestEmergencyExit()
     }
 
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 ProtectedScreenEvent.NavigateHome -> onNavigateHome()
                 ProtectedScreenEvent.NavigateToReflection -> onNavigateToReflection()
+                ProtectedScreenEvent.OpenReader -> onNavigateToReader()
             }
         }
     }
@@ -130,6 +138,18 @@ fun ProtectedScreen(
                 if (writingIntention) focusManager.clearFocus() else resting = true
             },
     ) {
+        // The books, a step away. Reading keeps the session running; Back returns here.
+        TextButton(
+            onClick = onNavigateToReader,
+            enabled = uiState.emergencyStep == null,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(top = HaoTheme.spacing.md, start = HaoTheme.spacing.sm),
+        ) {
+            Text(text = "Read", style = HaoTheme.type.caption, color = HaoTheme.colors.inkFaint)
+        }
+
         AmbientMusicToggle(
             isPlaying = uiState.isAmbientMusicPlaying,
             onToggle = viewModel::onToggleAmbientMusic,

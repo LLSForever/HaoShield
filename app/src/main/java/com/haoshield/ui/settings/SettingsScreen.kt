@@ -32,6 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.ColorFilter
@@ -57,6 +60,10 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val doNotDisturb by viewModel.doNotDisturbSetting.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
     Column(
         modifier = Modifier
@@ -150,6 +157,28 @@ fun SettingsScreen(
             checked = uiState.ambientSound,
             onCheckedChange = viewModel::onToggleAmbientSound,
         )
+        ToggleRow(
+            title = "Do Not Disturb",
+            description = when {
+                doNotDisturb.enabled && !doNotDisturb.accessGranted ->
+                    "Waiting for your phone to give Hǎo Shield Do Not Disturb access"
+                else ->
+                    "Quiet calls and notifications while protected time runs, with your phone's own " +
+                        "Do Not Disturb exceptions"
+            },
+            checked = doNotDisturb.enabled,
+            onCheckedChange = { enabled ->
+                if (viewModel.onToggleDoNotDisturb(enabled)) {
+                    context.startActivity(viewModel.doNotDisturbAccessIntent())
+                }
+            },
+        )
+        if (doNotDisturb.enabled && !doNotDisturb.accessGranted) {
+            LinkRow(
+                title = "Allow Do Not Disturb access",
+                onClick = { context.startActivity(viewModel.doNotDisturbAccessIntent()) },
+            )
+        }
         ToggleRow(
             title = "Contemplative quotes",
             description = "Occasional words to return to",

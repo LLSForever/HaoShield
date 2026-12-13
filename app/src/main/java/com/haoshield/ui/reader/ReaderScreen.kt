@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.haoshield.ui.reader
 
 import androidx.activity.ComponentActivity
@@ -14,7 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -23,8 +27,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -43,13 +47,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.domain.reader.ReaderBlock
@@ -88,12 +104,20 @@ fun ReaderScreen(
     val dark = readerIsDark(settings.theme, systemDark)
 
     ReaderSystemBars(dark = dark, restoreDark = appDark)
+    LifecycleResumeEffect(viewModel) {
+        viewModel.syncSound()
+        onPauseOrDispose { }
+    }
 
     HaoTheme(dark = dark, colors = readerColors(settings.theme, systemDark)) {
         val listState = rememberLazyListState()
         var controlsVisible by rememberSaveable { mutableStateOf(false) }
         val contentsVisible = state.contentsOpen
         val styles = readerTextStyles(state.edition.language, settings)
+
+        // The phone's status bar steps aside while you read. It comes back with the reader's own
+        // controls or the contents, and a swipe from the top shows it for a moment.
+        HideStatusBarWhileReading(hidden = !controlsVisible && !contentsVisible)
 
         ScrollToTarget(state.scrollTarget, listState)
         SavePlaceWhileReading(state.blocks, listState, viewModel::onPositionSettled)
@@ -112,6 +136,7 @@ fun ReaderScreen(
                     settings = settings,
                     listState = listState,
                     nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
+                    markedBlockIndex = state.markedBlockIndex,
                     onNextChapter = viewModel::openNextChapter,
                     onOpenContents = viewModel::showContents,
                     onTap = { controlsVisible = !controlsVisible },
@@ -124,14 +149,18 @@ fun ReaderScreen(
                 enter = fadeIn(tween(HaoMotion.QUICK)),
                 exit = fadeOut(tween(HaoMotion.QUICK)),
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(HaoTheme.colors.paperRaised)
-                        .statusBarsPadding()
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                         .padding(horizontal = HaoTheme.spacing.screenH),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HaoBackLink(onClick = onNavigateBack)
+                    HaoBackLink(onClick = onNavigateBack, modifier = Modifier.weight(1f))
+                    state.soundPlaying?.let { playing ->
+                        SessionSoundToggle(isPlaying = playing, onToggle = viewModel::toggleSound)
+                    }
                 }
             }
 
@@ -186,6 +215,7 @@ private fun ChapterText(
     settings: ReaderSettings,
     listState: LazyListState,
     nextChapterTitle: String?,
+    markedBlockIndex: Int?,
     onNextChapter: () -> Unit,
     onOpenContents: () -> Unit,
     onTap: () -> Unit,
@@ -194,7 +224,8 @@ private fun ChapterText(
     val density = LocalDensity.current
     val paragraphGap = with(density) { styles.paragraphGap.toDp() }
     val headingGap = with(density) { styles.paragraph.lineHeight.toDp() }
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Measured as if the status bar were showing, so the page doesn't jump when it hides.
+    val top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
@@ -231,13 +262,17 @@ private fun ChapterText(
                     text = block.text,
                     style = styles.heading,
                     color = HaoTheme.colors.ink,
-                    modifier = Modifier.padding(top = headingGap, bottom = headingGap / 2),
+                    modifier = Modifier
+                        .padding(top = headingGap, bottom = headingGap / 2)
+                        .placeMark(block.index == markedBlockIndex, margin, styles.heading.lineHeight),
                 )
                 ReaderBlock.Kind.PARAGRAPH -> Text(
                     text = block.text,
                     style = styles.paragraph,
                     color = HaoTheme.colors.ink,
-                    modifier = Modifier.padding(bottom = paragraphGap),
+                    modifier = Modifier
+                        .padding(bottom = paragraphGap)
+                        .placeMark(block.index == markedBlockIndex, margin, styles.paragraph.lineHeight),
                 )
             }
         }
@@ -323,6 +358,22 @@ private fun SavePlaceWhileReading(
 
 /** System bar icons follow the page's ground while reading, and go back to the app's after. */
 @Composable
+private fun HideStatusBarWhileReading(hidden: Boolean) {
+    val activity = LocalContext.current as? ComponentActivity ?: return
+    val view = LocalView.current
+    DisposableEffect(activity, view, hidden) {
+        val controller = WindowCompat.getInsetsController(activity.window, view)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hidden) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+        onDispose { controller.show(WindowInsetsCompat.Type.statusBars()) }
+    }
+}
+
+@Composable
 private fun ReaderSystemBars(dark: Boolean, restoreDark: Boolean) {
     val activity = LocalContext.current as? ComponentActivity ?: return
     DisposableEffect(dark, restoreDark) {
@@ -365,6 +416,40 @@ private fun Unavailable(onRetry: () -> Unit, onBack: () -> Unit) {
         HaoTextLink(text = "Back", onClick = onBack, style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
     }
 }
+
+/**
+ * A small seal-red ribbon in the margin beside the first line of the paragraph where you left off.
+ * Drawn behind the text, so it takes no room and the words don't move for it.
+ */
+@Composable
+private fun Modifier.placeMark(marked: Boolean, margin: Dp, firstLineHeight: TextUnit): Modifier {
+    if (!marked) return this
+    val color = HaoTheme.colors.seal
+    val density = LocalDensity.current
+    val lineHeightPx = with(density) { if (firstLineHeight.isSp) firstLineHeight.toPx() else 0f }
+    return this
+        .semantics { stateDescription = "Where you left off" }
+        .drawBehind {
+            val width = MARK_WIDTH.toPx()
+            val height = MARK_HEIGHT.toPx()
+            val notch = MARK_NOTCH.toPx()
+            val left = -margin.toPx() / 2f - width / 2f
+            val top = ((lineHeightPx - height) / 2f).coerceAtLeast(0f)
+            val ribbon = Path().apply {
+                moveTo(left, top)
+                lineTo(left + width, top)
+                lineTo(left + width, top + height)
+                lineTo(left + width / 2f, top + height - notch)
+                lineTo(left, top + height)
+                close()
+            }
+            drawPath(ribbon, color)
+        }
+}
+
+private val MARK_WIDTH = 6.dp
+private val MARK_HEIGHT = 11.dp
+private val MARK_NOTCH = 3.dp
 
 private const val SAVE_DELAY_MS = 1_000L
 

@@ -9,12 +9,14 @@ import com.haoshield.domain.reader.ReadingPlace
 import com.haoshield.domain.reader.ReadingPlaceStore
 import com.haoshield.domain.reader.ZhuanFalun
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class EditionRow(
     val edition: ReaderEdition,
@@ -29,10 +31,20 @@ data class EditionRow(
 class ReaderLibraryViewModel @Inject constructor(
     private val repository: ReaderRepository,
     placeStore: ReadingPlaceStore,
+    private val sessionSound: SessionSound,
 ) : ViewModel() {
+
+    /** Shown while protected time runs: whether its sound is playing, or null outside a session. */
+    private val _soundPlaying = MutableStateFlow<Boolean?>(null)
+    val soundPlaying: StateFlow<Boolean?> = _soundPlaying.asStateFlow()
 
     init {
         viewModelScope.launch { ZhuanFalun.editions.forEach { repository.refreshOfflineState(it) } }
+        viewModelScope.launch {
+            sessionSound.sessionActive.collect { active ->
+                _soundPlaying.value = if (active) sessionSound.isPlaying() else null
+            }
+        }
     }
 
     val rows: StateFlow<List<EditionRow>> = combine(
@@ -51,6 +63,15 @@ class ReaderLibraryViewModel @Inject constructor(
     )
 
     fun keepOffline(edition: ReaderEdition) = repository.startKeepingOffline(edition)
+
+    fun toggleSound() {
+        if (_soundPlaying.value != null) _soundPlaying.value = sessionSound.toggle()
+    }
+
+    /** The sound may have changed on another screen; read it again on return. */
+    fun syncSound() {
+        if (_soundPlaying.value != null) _soundPlaying.value = sessionSound.isPlaying()
+    }
 
     private fun row(edition: ReaderEdition, place: ReadingPlace?, offline: Map<String, OfflineState>): EditionRow {
         val index = place?.let { edition.indexOf(it.chapterId) } ?: -1
