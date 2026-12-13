@@ -4,7 +4,8 @@ name: Build debug APK
 # builds without a PC. Two ways to get the APK:
 #   1. The "haoshield-debug-<sha>" artifact on the run page (downloads as a zip).
 #   2. The rolling "debug-latest" prerelease, which holds a plain .apk that
-#      installs directly from a phone browser. Bookmark it:
+#      installs directly from a phone browser. Only builds of main publish it,
+#      so it always matches main. Bookmark it:
 #      https://github.com/LLSForever/HaoShield/releases/tag/debug-latest
 #
 # Consistent signing (optional but recommended):
@@ -91,8 +92,10 @@ jobs:
           if-no-files-found: error
 
       # A release asset downloads as a bare .apk, which a phone can install
-      # straight from the browser — an artifact zip cannot.
+      # straight from the browser — an artifact zip cannot. Only main publishes
+      # it: branch builds racing to replace the same release made runs fail.
       - name: Publish the rolling debug-latest prerelease
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           SHORT_SHA: ${{ steps.apk.outputs.short_sha }}
