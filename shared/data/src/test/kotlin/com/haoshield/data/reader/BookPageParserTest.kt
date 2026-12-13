@@ -1,0 +1,103 @@
+package com.haoshield.data.reader
+
+import com.haoshield.domain.reader.ReaderBlock.Kind
+import com.haoshield.domain.reader.sections
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The pages here imitate the site's markup with made-up words. The book's own text never goes
+ * in the repository, not even as a test fixture.
+ */
+class BookPageParserTest {
+
+    private val parser = BookPageParser()
+
+    private val englishStyle = """
+        <html><head><title>BOOK-The First Talk</title><script>var x = 1;</script></head>
+        <body>
+        <p>Falundafa.org</p>
+        <table><tr><td><a href="zfl.html"><img src="up.gif"></a><img src="smallA.gif"><img src="bigA.gif"></td></tr>
+        <tr><td><b>The First Talk</b></td></tr>
+        <tr><td>
+          <a name="1"></a><b>Rivers and Mills</b><br>
+          The first paragraph talks about the river, and goes on for a while<a href="#Note">*</a>.<br>
+          A second paragraph, about&nbsp;grain carts.<br>
+          <br><br>
+          <a name="2"></a><b>Winter</b><br>
+          The wheel freezes in winter.<br>
+          <b>Footnotes:</b><br>
+          * A note about the river.<br>
+        </td></tr></table>
+        <a href="zfl_2018_0.html"><img src="left.gif"></a>
+        </body></html>
+    """.trimIndent()
+
+    @Test
+    fun `English page becomes title, headings and paragraphs`() {
+        val blocks = parser.parse(englishStyle, chapterTitle = "The First Talk")
+        assertEquals(Kind.CHAPTER_TITLE, blocks.first().kind)
+        assertEquals("The First Talk", blocks.first().text)
+        assertEquals(
+            listOf("Rivers and Mills", "Winter"),
+            blocks.sections().map { it.title },
+        )
+        assertEquals(listOf("1", "2"), blocks.sections().map { it.anchor })
+        val paragraphs = blocks.filter { it.kind == Kind.PARAGRAPH }.map { it.text }
+        assertEquals(
+            "The first paragraph talks about the river, and goes on for a while*.",
+            paragraphs.first(),
+        )
+        assertTrue("A second paragraph, about grain carts." in paragraphs)
+    }
+
+    @Test
+    fun `site banner, scripts and image furniture are left out`() {
+        val texts = parser.parse(englishStyle, chapterTitle = "The First Talk").map { it.text }
+        assertFalse(texts.any { "Falundafa.org" in it })
+        assertFalse(texts.any { "var x" in it })
+    }
+
+    @Test
+    fun `paragraphs carry the section they sit in`() {
+        val blocks = parser.parse(englishStyle, chapterTitle = "The First Talk")
+        val freezes = blocks.first { it.text.startsWith("The wheel freezes") }
+        assertEquals("2", freezes.section)
+        val footnoteLabel = blocks.first { it.text == "Footnotes:" }
+        assertFalse(footnoteLabel.startsSection)
+    }
+
+    @Test
+    fun `Chinese page without anchors numbers its sections in order`() {
+        val chinese = """
+            <html><head><meta http-equiv="Content-Type" content="text/html; charset=gb2312"></head>
+            <body>
+            <p><b>第一讲</b></p>
+            <p>山中小庙</p>
+            <p>　　山中有一座小庙，庙里住着一位老人，每天早上他都要扫地，然后坐在门口看着远处的山。</p>
+            <p>　　第二段也很长，讲的是下雪以后村子里的事情，孩子们在池塘上滑冰，大人们围着火炉。</p>
+            <p>冬天</p>
+            <p>　　冬天水车冻住了，村里的人都在等春天，等河水重新流动起来，磨坊又可以开工了。</p>
+            </body></html>
+        """.trimIndent()
+        val bytes = chinese.toByteArray(charset("GB2312"))
+        val blocks = parser.parse(bytes, "https://gb.falundafa.org/chigb/zfl_1.htm", "第一讲")
+        assertEquals("第一讲", blocks.first().text)
+        assertEquals(listOf("山中小庙" to "1", "冬天" to "2"), blocks.sections().map { it.title to it.anchor })
+        val first = blocks.first { it.kind == Kind.PARAGRAPH }
+        assertTrue("the full-width indent is kept", first.text.startsWith("　　山中"))
+    }
+
+    @Test
+    fun `only the two book sites over https are reachable`() {
+        assertTrue(ReaderHosts.isAllowed("https://en.falundafa.org/eng/zfl_2018_1.html"))
+        assertTrue(ReaderHosts.isAllowed("https://gb.falundafa.org/chigb/zfl_1.htm"))
+        assertFalse(ReaderHosts.isAllowed("http://en.falundafa.org/eng/zfl_2018_1.html"))
+        assertFalse(ReaderHosts.isAllowed("https://example.com/eng/zfl_2018_1.html"))
+        assertFalse(ReaderHosts.isAllowed("https://en.falundafa.org.example.com/x.html"))
+        assertFalse(ReaderHosts.isAllowed("https://user@en.falundafa.org/x.html"))
+        assertFalse(ReaderHosts.isAllowed("not a url"))
+    }
+}

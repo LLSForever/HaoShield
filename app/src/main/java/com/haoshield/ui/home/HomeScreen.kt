@@ -215,6 +215,9 @@ fun HomeScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.lg),
             ) {
+                TextButton(onClick = { onNavigate(Route.ReaderLibrary.path) }) {
+                    Text(text = "Read", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
+                }
                 TextButton(onClick = { onNavigate(Route.Journal.path) }) {
                     Text(text = "Journal", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
                 }

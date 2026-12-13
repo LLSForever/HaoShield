@@ -1,0 +1,165 @@
+package com.haoshield.ui.reader
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.haoshield.data.reader.ChapterLoad
+import com.haoshield.data.reader.ReaderRepository
+import com.haoshield.domain.reader.PlaceFingerprint
+import com.haoshield.domain.reader.PlaceResolver
+import com.haoshield.domain.reader.ReaderBlock
+import com.haoshield.domain.reader.ReaderChapter
+import com.haoshield.domain.reader.ReaderEdition
+import com.haoshield.domain.reader.ReaderSettings
+import com.haoshield.domain.reader.ReaderSettingsStore
+import com.haoshield.domain.reader.ReadingPlace
+import com.haoshield.domain.reader.ReadingPlaceStore
+import com.haoshield.domain.reader.ZhuanFalun
+import com.haoshield.domain.service.Clock
+import com.haoshield.ui.navigation.Route
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Where the list should move to, once. A new [token] means a new move. */
+data class ScrollTarget(val blockIndex: Int, val offsetFraction: Float, val token: Long)
+
+data class ReaderUiState(
+    val edition: ReaderEdition,
+    val settings: ReaderSettings,
+    val chapter: ReaderChapter? = null,
+    val blocks: List<ReaderBlock> = emptyList(),
+    val loading: Boolean = true,
+    val unavailable: Boolean = false,
+    val scrollTarget: ScrollTarget? = null,
+)
+
+@HiltViewModel
+class ReaderViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: ReaderRepository,
+    private val settingsStore: ReaderSettingsStore,
+    private val placeStore: ReadingPlaceStore,
+    private val clock: Clock,
+) : ViewModel() {
+
+    private val edition: ReaderEdition =
+        savedStateHandle.get<String>(Route.Reader.ARG_EDITION)?.let(ZhuanFalun::edition)
+            ?: ZhuanFalun.English2018
+
+    private val _state = MutableStateFlow(
+        ReaderUiState(edition = edition, settings = ReaderSettings.defaultsFor(edition.language)),
+    )
+    val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    private var lastPlace: ReadingPlace? = null
+    private var nextToken = 0L
+    private var loadJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            settingsStore.observeSettings(edition.language).collect { settings ->
+                _state.update { it.copy(settings = settings) }
+            }
+        }
+        viewModelScope.launch {
+            val saved = placeStore.observePlace(edition.id).first()
+            lastPlace = saved
+            val chapter = saved?.let { edition.chapter(it.chapterId) } ?: edition.chapters.first()
+            open(chapter, saved?.takeIf { it.chapterId == chapter.id })
+        }
+    }
+
+    fun openChapter(chapter: ReaderChapter, blockIndex: Int = 0) {
+        if (chapter.id == _state.value.chapter?.id && _state.value.blocks.isNotEmpty()) {
+            moveTo(blockIndex, 0f)
+            return
+        }
+        open(chapter, place = null, blockIndex = blockIndex)
+    }
+
+    fun openNextChapter() {
+        val current = _state.value.chapter ?: return
+        edition.next(current.id)?.let { openChapter(it) }
+    }
+
+    fun retry() {
+        val chapter = _state.value.chapter ?: edition.chapters.first()
+        open(chapter, lastPlace?.takeIf { it.chapterId == chapter.id })
+    }
+
+    fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        val updated = transform(_state.value.settings)
+        _state.update { it.copy(settings = updated) }
+        viewModelScope.launch { settingsStore.saveSettings(edition.language, updated) }
+    }
+
+    /** Called a second after scrolling stops, and when the app goes to the background. */
+    fun onPositionSettled(blockIndex: Int, offsetFraction: Float) {
+        val state = _state.value
+        val chapter = state.chapter ?: return
+        val block = state.blocks.getOrNull(blockIndex) ?: return
+        val place = ReadingPlace(
+            editionId = edition.id,
+            chapterId = chapter.id,
+            section = block.section,
+            paragraphIndex = block.index,
+            fingerprint = PlaceFingerprint.of(block.text),
+            offsetFraction = offsetFraction.coerceIn(0f, 1f),
+            savedAtMillis = clock.nowMillis(),
+        )
+        if (place.copy(savedAtMillis = 0) == lastPlace?.copy(savedAtMillis = 0)) return
+        lastPlace = place
+        viewModelScope.launch { placeStore.savePlace(place) }
+    }
+
+    private fun open(chapter: ReaderChapter, place: ReadingPlace?, blockIndex: Int = 0) {
+        loadJob?.cancel()
+        _state.update {
+            it.copy(chapter = chapter, blocks = emptyList(), loading = true, unavailable = false, scrollTarget = null)
+        }
+        loadJob = viewModelScope.launch {
+            when (val load = repository.loadChapter(edition, chapter)) {
+                ChapterLoad.Unavailable -> _state.update { it.copy(loading = false, unavailable = true) }
+                is ChapterLoad.Ready -> {
+                    val blocks = load.blocks
+                    val index = place?.let { PlaceResolver.resolve(it, blocks) }
+                        ?: blockIndex.coerceIn(0, (blocks.size - 1).coerceAtLeast(0))
+                    _state.update {
+                        it.copy(
+                            blocks = blocks,
+                            loading = false,
+                            scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++),
+                        )
+                    }
+                    if (blocks.isNotEmpty()) onPositionSettled(index, place?.offsetFraction ?: 0f)
+                    if (load.fromOfflineCopy) refreshInBackground(chapter)
+                }
+            }
+        }
+    }
+
+    /**
+     * The site revises its texts now and then. When the copy on the phone is a day old, check it,
+     * and if the words changed, swap them in and find your paragraph again in the new text.
+     */
+    private suspend fun refreshInBackground(chapter: ReaderChapter) {
+        val fresh = repository.refreshIfStale(edition, chapter, clock.nowMillis()) ?: return
+        if (_state.value.chapter?.id != chapter.id) return
+        val place = lastPlace?.takeIf { it.chapterId == chapter.id }
+        val index = place?.let { PlaceResolver.resolve(it, fresh) } ?: 0
+        _state.update {
+            it.copy(blocks = fresh, scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++))
+        }
+    }
+
+    private fun moveTo(blockIndex: Int, offsetFraction: Float) {
+        _state.update { it.copy(scrollTarget = ScrollTarget(blockIndex, offsetFraction, nextToken++)) }
+    }
+}
