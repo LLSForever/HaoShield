@@ -51,6 +51,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
             at = at,
             phoneZone = ZoneId.systemDefault(),
             silencedSittings = deps.store().silencedSittings(),
+            extra = deps.store().extraSitting(),
         )
 
         // A late alarm (the phone was off, or Android held it back) sets the next one from now,
@@ -59,6 +60,11 @@ class GongAlarmReceiver : BroadcastReceiver() {
         if (late) return
 
         // Two schedules falling together sound once: the first one's gong, the first one's notice.
+        // The last gong of a sitting started by hand ends it, so the play button is ready again.
+        rings.firstOrNull { it.sitting.isExtra && it.kind == GongRingKind.END }?.let {
+            deps.store().setExtraSitting(null)
+        }
+
         val ring = rings.firstOrNull() ?: return
         val schedule = schedules.firstOrNull { it.id == ring.scheduleId } ?: return
         val notice = GongNotice.of(context, ring, schedule)
@@ -95,6 +101,11 @@ class GongAlarmReceiver : BroadcastReceiver() {
             sittingKey = sittingKey,
             pruneBeforeEpochMillis = System.currentTimeMillis() - Duration.ofDays(2).toMillis(),
         )
+        // Silencing a sitting started by hand ends it.
+        val extra = deps.store().extraSitting()
+        if (extra != null && sittingKey == "${extra.scheduleId}@${extra.start.toEpochMilli()}") {
+            deps.store().setExtraSitting(null)
+        }
         deps.scheduler().reschedule()
     }
 

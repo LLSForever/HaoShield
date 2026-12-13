@@ -86,7 +86,7 @@ fun GongListScreen(
         HaoBackLink(onClick = onNavigateBack)
 
         Text(
-            text = "Gong",
+            text = "Schedules",
             style = HaoTheme.type.display,
             color = HaoTheme.colors.ink,
             modifier = Modifier.padding(top = HaoTheme.spacing.sm),

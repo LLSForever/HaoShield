@@ -1,10 +1,17 @@
 package com.haoshield.data.gong
 
+import android.content.Context
+import com.haoshield.domain.gong.GongExtraSitting
+import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongPresets
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleStore
 import com.haoshield.domain.gong.GongTime
 import com.haoshield.domain.gong.GongTimeBasis
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,8 +22,10 @@ import kotlinx.coroutines.flow.flow
 /** Schedules as the screens see them: every change is saved and the next alarm set again. */
 @Singleton
 class GongRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val store: GongScheduleStore,
     private val scheduler: GongAlarmScheduler,
+    private val player: GongSoundPlayer,
 ) {
     fun observeSchedules(): Flow<List<GongSchedule>> = flow {
         seedPresets()
@@ -61,6 +70,46 @@ class GongRepository @Inject constructor(
         )
         save(schedule)
         return schedule.id
+    }
+
+    fun observeExtraSitting(): Flow<GongExtraSitting?> = store.observeExtraSitting()
+
+    /**
+     * Starts a sitting now in the shape of [scheduleId], beside the timetable: strikes the first
+     * gong at once from here, and leaves the rest to the alarm like any scheduled sitting.
+     */
+    suspend fun startExtraSitting(scheduleId: String) {
+        val schedule = schedule(scheduleId) ?: return
+        val extra = GongExtraSitting(scheduleId, Instant.now())
+        // A single strike is over as it sounds; only a sitting with parts needs keeping.
+        if (schedule.segments.isNotEmpty()) {
+            store.setExtraSitting(extra)
+            scheduler.reschedule(after = extra.start)
+        }
+
+        val shape = extra.shapeOf(schedule)
+        val ring = GongPlanner.ringsAfter(
+            schedules = listOf(shape),
+            after = extra.start.minusMillis(1),
+            phoneZone = ZoneId.systemDefault(),
+            horizon = Duration.ofMillis(1),
+            extra = extra,
+        ).firstOrNull { it.sitting.isExtra } ?: return
+        val notice = GongNotice.of(context, ring, shape)
+        // Pressed by hand, so it sounds whether or not the phone is on silent.
+        val started = GongPlayerService.start(context, notice, schedule.sound, schedule.volume, audible = true)
+        if (!started) {
+            GongNotifications.post(context, notice)
+            player.strike(schedule.sound, schedule.volume) {}
+        }
+    }
+
+    /** Ends the sitting started by hand, quietly; the timetable carries on. */
+    suspend fun stopExtraSitting() {
+        store.setExtraSitting(null)
+        player.stopAll()
+        GongPlayerService.stop(context)
+        scheduler.reschedule()
     }
 
     fun newId(): String = UUID.randomUUID().toString()

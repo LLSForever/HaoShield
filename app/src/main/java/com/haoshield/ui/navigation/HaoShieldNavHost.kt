@@ -16,6 +16,7 @@ import com.haoshield.ui.blockedapps.AppPickerScreen
 import com.haoshield.ui.blockedapps.BlockedAppsScreen
 import com.haoshield.ui.gong.GongEditorScreen
 import com.haoshield.ui.gong.GongListScreen
+import com.haoshield.ui.gong.GongTimerScreen
 import com.haoshield.ui.guide.MakeShieldGuideScreen
 import com.haoshield.ui.home.HomeScreen
 import com.haoshield.ui.intro.IntroScreen
@@ -214,6 +215,17 @@ fun HaoShieldNavHost(
             )
         }
         composable(Route.Gong.path) {
+            GongTimerScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSchedule = { id ->
+                    navController.navigate(Route.GongEditor.createRoute(id)) { launchSingleTop = true }
+                },
+                onOpenSchedules = {
+                    navController.navigate(Route.GongSchedules.path) { launchSingleTop = true }
+                },
+            )
+        }
+        composable(Route.GongSchedules.path) {
             GongListScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onOpenSchedule = { id ->
