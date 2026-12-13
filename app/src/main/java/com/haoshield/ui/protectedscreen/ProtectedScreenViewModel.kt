@@ -63,11 +63,14 @@ class ProtectedScreenViewModel @Inject constructor(
     private fun applySessionDefaults() {
         viewModelScope.launch {
             quotesEnabled = settingsRepository.observeQuotesEnabled().first()
-            // Start ambient sound automatically if the user has it on by default.
-            if (settingsRepository.observeAmbientSoundEnabled().first() && !ambientMusicPlayer.isPlaying()) {
-                ambientMusicPlayer.play()
-                _uiState.update { it.copy(isAmbientMusicPlaying = true) }
+            // Start ambient sound automatically if the user has it on by default, but only once a
+            // session: this screen is rebuilt when a blocked app sends you back, and a sound you
+            // paused should stay paused.
+            val session = sessionManager.getActiveSession()
+            if (session != null && settingsRepository.observeAmbientSoundEnabled().first()) {
+                ambientMusicPlayer.playAtSessionStart(session.id)
             }
+            _uiState.update { it.copy(isAmbientMusicPlaying = ambientMusicPlayer.isPlaying()) }
         }
     }
 
