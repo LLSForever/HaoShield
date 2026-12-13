@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.haoshield.R
+import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
 import com.haoshield.ui.components.HaoBackLink
@@ -155,6 +156,38 @@ fun SettingsScreen(
             description = "Occasional words to return to",
             checked = uiState.quotes,
             onCheckedChange = viewModel::onToggleQuotes,
+        )
+
+        // --- ACCESSIBILITY BUTTON ---
+        HaoSectionLabel("ACCESSIBILITY BUTTON", topDivider = true)
+        ModeRow(
+            title = "Open Hǎo Shield",
+            description = "A tap brings the app forward",
+            selected = uiState.accessibilityButtonAction == AccessibilityButtonAction.OPEN_APP,
+            onClick = { viewModel.onSelectAccessibilityButtonAction(AccessibilityButtonAction.OPEN_APP) },
+        )
+        ModeRow(
+            title = "Begin protected time",
+            description = if (uiState.mode == BlockingMode.SHIELD) {
+                "A tap opens the app ready for your Shield"
+            } else {
+                "A tap begins a session straight away"
+            },
+            selected = uiState.accessibilityButtonAction ==
+                AccessibilityButtonAction.START_PROTECTED_TIME,
+            onClick = {
+                viewModel.onSelectAccessibilityButtonAction(
+                    AccessibilityButtonAction.START_PROTECTED_TIME,
+                )
+            },
+        )
+        Text(
+            text = "While a session runs, the button returns you to it. It never ends one. To use " +
+                "it, choose Hǎo Shield for the accessibility button in your phone's Accessibility " +
+                "settings.",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier.padding(vertical = HaoTheme.spacing.sm),
         )
 
         // --- APPEARANCE ---

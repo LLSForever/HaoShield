@@ -3,7 +3,9 @@ package com.haoshield.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.blocking.StrictBlockingController
+import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.root.RootShell
+import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.domain.model.ShieldTokenKind
@@ -35,6 +37,7 @@ data class SettingsUiState(
     val strictBlocking: Boolean = false,
     val rootAvailable: Boolean = false,
     val theme: ThemePreference = ThemePreference.SYSTEM,
+    val accessibilityButtonAction: AccessibilityButtonAction = AccessibilityButtonAction.OPEN_APP,
     /** A Shield session is running, so the door at the foot of the page leads somewhere. */
     val canLeaveWithoutShield: Boolean = false,
 ) {
@@ -46,12 +49,14 @@ private data class SessionToggles(
     val quotes: Boolean,
     val strict: Boolean,
     val theme: ThemePreference,
+    val accessibilityButton: AccessibilityButtonAction,
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val strictBlockingController: StrictBlockingController,
+    private val androidSettings: SettingsPreferencesDataStore,
     rootShell: RootShell,
     shieldTokenStore: ShieldTokenStore,
     blockingRepository: BlockingRepository,
@@ -66,7 +71,10 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.observeQuotesEnabled(),
         settingsRepository.observeStrictBlockingEnabled(),
         settingsRepository.observeThemePreference(),
-    ) { ambient, quotes, strict, theme -> SessionToggles(ambient, quotes, strict, theme) }
+        androidSettings.observeAccessibilityButtonAction(),
+    ) { ambient, quotes, strict, theme, button ->
+        SessionToggles(ambient, quotes, strict, theme, button)
+    }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.observeBlockingMode(),
@@ -86,6 +94,7 @@ class SettingsViewModel @Inject constructor(
             strictBlocking = toggles.strict,
             rootAvailable = rootAvailable,
             theme = toggles.theme,
+            accessibilityButtonAction = toggles.accessibilityButton,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -107,6 +116,10 @@ class SettingsViewModel @Inject constructor(
 
     fun onSelectTheme(preference: ThemePreference) {
         viewModelScope.launch { settingsRepository.setThemePreference(preference) }
+    }
+
+    fun onSelectAccessibilityButtonAction(action: AccessibilityButtonAction) {
+        viewModelScope.launch { androidSettings.setAccessibilityButtonAction(action) }
     }
 
     fun onToggleStrictBlocking(enabled: Boolean) {
