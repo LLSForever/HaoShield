@@ -44,10 +44,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -118,6 +125,7 @@ fun ReaderScreen(
                     settings = settings,
                     listState = listState,
                     nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
+                    markedBlockIndex = state.markedBlockIndex,
                     onNextChapter = viewModel::openNextChapter,
                     onOpenContents = viewModel::showContents,
                     onTap = { controlsVisible = !controlsVisible },
@@ -196,6 +204,7 @@ private fun ChapterText(
     settings: ReaderSettings,
     listState: LazyListState,
     nextChapterTitle: String?,
+    markedBlockIndex: Int?,
     onNextChapter: () -> Unit,
     onOpenContents: () -> Unit,
     onTap: () -> Unit,
@@ -241,13 +250,17 @@ private fun ChapterText(
                     text = block.text,
                     style = styles.heading,
                     color = HaoTheme.colors.ink,
-                    modifier = Modifier.padding(top = headingGap, bottom = headingGap / 2),
+                    modifier = Modifier
+                        .padding(top = headingGap, bottom = headingGap / 2)
+                        .placeMark(block.index == markedBlockIndex, margin, styles.heading.lineHeight),
                 )
                 ReaderBlock.Kind.PARAGRAPH -> Text(
                     text = block.text,
                     style = styles.paragraph,
                     color = HaoTheme.colors.ink,
-                    modifier = Modifier.padding(bottom = paragraphGap),
+                    modifier = Modifier
+                        .padding(bottom = paragraphGap)
+                        .placeMark(block.index == markedBlockIndex, margin, styles.paragraph.lineHeight),
                 )
             }
         }
@@ -375,6 +388,40 @@ private fun Unavailable(onRetry: () -> Unit, onBack: () -> Unit) {
         HaoTextLink(text = "Back", onClick = onBack, style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
     }
 }
+
+/**
+ * A small seal-red ribbon in the margin beside the first line of the paragraph where you left off.
+ * Drawn behind the text, so it takes no room and the words don't move for it.
+ */
+@Composable
+private fun Modifier.placeMark(marked: Boolean, margin: Dp, firstLineHeight: TextUnit): Modifier {
+    if (!marked) return this
+    val color = HaoTheme.colors.seal
+    val density = LocalDensity.current
+    val lineHeightPx = with(density) { if (firstLineHeight.isSp) firstLineHeight.toPx() else 0f }
+    return this
+        .semantics { stateDescription = "Where you left off" }
+        .drawBehind {
+            val width = MARK_WIDTH.toPx()
+            val height = MARK_HEIGHT.toPx()
+            val notch = MARK_NOTCH.toPx()
+            val left = -margin.toPx() / 2f - width / 2f
+            val top = ((lineHeightPx - height) / 2f).coerceAtLeast(0f)
+            val ribbon = Path().apply {
+                moveTo(left, top)
+                lineTo(left + width, top)
+                lineTo(left + width, top + height)
+                lineTo(left + width / 2f, top + height - notch)
+                lineTo(left, top + height)
+                close()
+            }
+            drawPath(ribbon, color)
+        }
+}
+
+private val MARK_WIDTH = 6.dp
+private val MARK_HEIGHT = 11.dp
+private val MARK_NOTCH = 3.dp
 
 private const val SAVE_DELAY_MS = 1_000L
 

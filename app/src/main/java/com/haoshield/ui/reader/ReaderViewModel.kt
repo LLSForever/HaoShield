@@ -42,6 +42,8 @@ data class ReaderUiState(
     val contentsOpen: Boolean = false,
     /** While protected time runs, whether its sound is playing; null outside a session. */
     val soundPlaying: Boolean? = null,
+    /** The paragraph you'd reached when you last left the book, marked on the page. */
+    val markedBlockIndex: Int? = null,
 )
 
 @HiltViewModel
@@ -66,6 +68,9 @@ class ReaderViewModel @Inject constructor(
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
     private var lastPlace: ReadingPlace? = null
+
+    /** Where you were when you last left the book; its paragraph keeps a small mark. */
+    private var resumePlace: ReadingPlace? = null
     private var nextToken = 0L
     private var loadJob: Job? = null
 
@@ -83,6 +88,7 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = placeStore.observePlace(edition.id).first()
             lastPlace = saved
+            resumePlace = saved
             // A book opened for the first time starts at its contents, like turning the cover.
             if (openAtContents || saved == null) _state.update { it.copy(contentsOpen = true) }
             val chapter = saved?.let { edition.chapter(it.chapterId) } ?: edition.chapters.first()
@@ -166,6 +172,7 @@ class ReaderViewModel @Inject constructor(
                             blocks = blocks,
                             loading = false,
                             scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++),
+                            markedBlockIndex = markFor(chapter, blocks),
                         )
                     }
                     if (blocks.isNotEmpty()) onPositionSettled(index, place?.offsetFraction ?: 0f)
@@ -185,8 +192,19 @@ class ReaderViewModel @Inject constructor(
         val place = lastPlace?.takeIf { it.chapterId == chapter.id }
         val index = place?.let { PlaceResolver.resolve(it, fresh) } ?: 0
         _state.update {
-            it.copy(blocks = fresh, scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++))
+            it.copy(
+                blocks = fresh,
+                scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++),
+                markedBlockIndex = markFor(chapter, fresh),
+            )
         }
+    }
+
+    /** The resume paragraph in this chapter, if it has one past the chapter's opening line. */
+    private fun markFor(chapter: ReaderChapter, blocks: List<ReaderBlock>): Int? {
+        val place = resumePlace?.takeIf { it.chapterId == chapter.id } ?: return null
+        if (blocks.isEmpty()) return null
+        return PlaceResolver.resolve(place, blocks).takeIf { it > 0 }
     }
 
     private fun moveTo(blockIndex: Int, offsetFraction: Float) {
