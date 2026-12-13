@@ -46,6 +46,7 @@ import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
+import com.haoshield.ui.launcher.HomeScreenSettingsSection
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
@@ -220,6 +221,9 @@ fun SettingsScreen(
             color = HaoTheme.colors.inkSoft,
             modifier = Modifier.padding(vertical = HaoTheme.spacing.sm),
         )
+
+        // --- HOME SCREEN ---
+        HomeScreenSettingsSection()
 
         // --- GONG ---
         HaoSectionLabel("WEBSITES", topDivider = true)

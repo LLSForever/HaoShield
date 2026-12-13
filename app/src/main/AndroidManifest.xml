@@ -46,6 +46,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Which app is the home screen: read by the blocking service and by Settings' Home
+             screen section, which shows whether Hǎo Shield is the one chosen. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application
@@ -87,6 +93,31 @@
                 <data
                     android:host="shield"
                     android:scheme="haoshield" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Hǎo Shield as the phone's home screen. Disabled here, so it is not among the phone's
+          home apps at all until the person turns it on in Settings (HomeScreenRole); they then
+          choose it in Android's own screen. Its own task, kept out of recents and cleared back
+          to Home on every press of the Home button, as a home screen's is.
+        -->
+        <activity
+            android:name=".HomeLauncherActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.home"
+            android:clearTaskOnLaunch="true"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:resumeWhilePausing="true"
+            android:theme="@style/Theme.HaoShield"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
