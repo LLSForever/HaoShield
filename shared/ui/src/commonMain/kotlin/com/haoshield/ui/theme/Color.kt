@@ -73,3 +73,18 @@ val DarkHaoColors = HaoColors(
     stone = StoneDark,
     seal = SealRedLifted,
 )
+
+/**
+ * The reader's Black page, and only the reader's: a true #000 ground for OLED screens, where a
+ * black pixel is a pixel switched off, with the words in a warm off-white rather than #FFF so a
+ * long read in the dark stays gentle. The one place the palette's "never pure #000" gives way,
+ * because the point of this page is the dark itself.
+ */
+val BlackHaoColors = HaoColors(
+    paper = Color(0xFF000000),
+    paperRaised = Color(0xFF121411), // the settings sheet, just lifted off the black
+    ink = Color(0xFFE6E2D8),         // warm off-white, the words
+    inkSoft = Color(0xFF9EA39A),     // secondary text, page numbers, hints
+    stone = Color(0xFF2A2E28),       // dividers and inactive marks, barely there
+    seal = SealRedLifted,
+)

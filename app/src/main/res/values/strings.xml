@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Hǎo Shield</string>
     <string name="accessibility_service_description">Hǎo Shield gently protects your attention by pausing blocked apps during a protected session. If you turn on Websites in Settings, it also reads your browser\'s address bar to rest the sites you choose. Nothing it sees leaves your phone.</string>
+    <string name="accessibility_button_service_label">Hǎo Shield button</string>
+    <string name="accessibility_button_service_description">Optional. Gives Hǎo Shield the floating accessibility button. A tap opens the app or begins protected time, as chosen in Hǎo Shield\'s Settings. During a session it only returns you to it, and it never ends one. Blocking works without it.</string>
     <string name="overlay_protected_title">Protected</string>
     <string name="overlay_protected_message">This app is resting.\nReturn when you choose.</string>
     <string name="overlay_relock_message">Your time with this app has passed.\nStep away, or renew your intention.</string>

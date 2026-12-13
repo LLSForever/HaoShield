@@ -16,6 +16,7 @@ import com.haoshield.ui.blockedapps.AppPickerScreen
 import com.haoshield.ui.blockedapps.BlockedAppsScreen
 import com.haoshield.ui.gong.GongEditorScreen
 import com.haoshield.ui.gong.GongListScreen
+import com.haoshield.ui.gong.GongTimerScreen
 import com.haoshield.ui.guide.MakeShieldGuideScreen
 import com.haoshield.ui.home.HomeScreen
 import com.haoshield.ui.intro.IntroScreen
@@ -34,6 +35,7 @@ import com.haoshield.ui.scanner.QrScannerScreen
 import com.haoshield.ui.settings.SettingsScreen
 import com.haoshield.ui.websites.WebsitesScreen
 import com.haoshield.ui.setup.SetupScreen
+import com.haoshield.ui.temple.TempleScreen
 
 @Composable
 fun HaoShieldNavHost(
@@ -220,6 +222,17 @@ fun HaoShieldNavHost(
             )
         }
         composable(Route.Gong.path) {
+            GongTimerScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSchedule = { id ->
+                    navController.navigate(Route.GongEditor.createRoute(id)) { launchSingleTop = true }
+                },
+                onOpenSchedules = {
+                    navController.navigate(Route.GongSchedules.path) { launchSingleTop = true }
+                },
+            )
+        }
+        composable(Route.GongSchedules.path) {
             GongListScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onOpenSchedule = { id ->
@@ -235,6 +248,13 @@ fun HaoShieldNavHost(
         ) {
             GongEditorScreen(
                 onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable(Route.Temple.path) {
+            TempleScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenRead = { navController.navigate(Route.ReaderLibrary.path) },
+                onOpenPractise = { navController.navigate(Route.Practice.path) },
             )
         }
         composable(Route.ReaderLibrary.path) {

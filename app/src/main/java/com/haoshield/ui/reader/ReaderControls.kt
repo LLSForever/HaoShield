@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -104,6 +106,7 @@ fun ReaderControls(
                 ReaderTheme.PAPER to "Paper",
                 ReaderTheme.SEPIA to "Sepia",
                 ReaderTheme.NIGHT to "Night",
+                ReaderTheme.BLACK to "Black",
             ),
             selected = settings.theme,
             onSelect = { theme -> onChange { it.copy(theme = theme) } },
@@ -153,6 +156,7 @@ private fun Stepper(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Choices(
     label: String,
@@ -166,7 +170,8 @@ private fun <T> Choices(
         color = HaoTheme.colors.ink,
         modifier = Modifier.padding(top = HaoTheme.spacing.md),
     )
-    Row(
+    // Wraps onto a second line when the choices outgrow one, as the five pages do on a phone.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.md),
     ) {

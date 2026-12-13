@@ -18,7 +18,7 @@ import com.haoshield.domain.reader.ReaderSettings
 import com.haoshield.domain.reader.ReaderTheme
 
 /**
- * The reader's page: its three grounds and its type, all drawn from the five palette colours and
+ * The reader's page: its grounds and its type, all drawn from the five palette colours and
  * the bundled families. Kept here because the theme package is where values live.
  */
 
@@ -31,6 +31,7 @@ fun readerColors(theme: ReaderTheme, systemDark: Boolean): HaoColors = when (the
     ReaderTheme.SYSTEM -> if (systemDark) DarkHaoColors else LightHaoColors
     ReaderTheme.PAPER -> LightHaoColors
     ReaderTheme.NIGHT -> DarkHaoColors
+    ReaderTheme.BLACK -> BlackHaoColors
     ReaderTheme.SEPIA -> {
         val ground = lerp(lerp(LightHaoColors.paper, LightHaoColors.stone, 0.6f), LightHaoColors.seal, 0.06f)
         LightHaoColors.copy(
@@ -43,7 +44,7 @@ fun readerColors(theme: ReaderTheme, systemDark: Boolean): HaoColors = when (the
 
 fun readerIsDark(theme: ReaderTheme, systemDark: Boolean): Boolean = when (theme) {
     ReaderTheme.SYSTEM -> systemDark
-    ReaderTheme.NIGHT -> true
+    ReaderTheme.NIGHT, ReaderTheme.BLACK -> true
     ReaderTheme.PAPER, ReaderTheme.SEPIA -> false
 }
 

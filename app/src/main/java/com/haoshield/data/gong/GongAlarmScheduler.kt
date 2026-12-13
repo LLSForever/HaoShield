@@ -48,6 +48,7 @@ class GongAlarmScheduler @Inject constructor(
             after = after,
             phoneZone = ZoneId.systemDefault(),
             silencedSittings = store.silencedSittings(),
+            extra = store.extraSitting(),
         ).firstOrNull()
 
         val operation = ringIntent(next?.at?.toEpochMilli() ?: 0L)
