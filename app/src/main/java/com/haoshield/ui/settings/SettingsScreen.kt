@@ -166,7 +166,7 @@ fun SettingsScreen(
                     "Waiting for your phone to give Hǎo Shield Do Not Disturb access"
                 else ->
                     "Quiet calls and notifications while protected time runs, with your phone's own " +
-                        "Do Not Disturb exceptions"
+                        "Do Not Disturb exceptions. Each practice has its own switch."
             },
             checked = doNotDisturb.enabled,
             onCheckedChange = { enabled ->
