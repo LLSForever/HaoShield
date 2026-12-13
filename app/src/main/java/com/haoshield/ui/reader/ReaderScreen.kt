@@ -92,14 +92,14 @@ fun ReaderScreen(
     HaoTheme(dark = dark, colors = readerColors(settings.theme, systemDark)) {
         val listState = rememberLazyListState()
         var controlsVisible by rememberSaveable { mutableStateOf(false) }
-        var contentsVisible by rememberSaveable { mutableStateOf(false) }
+        val contentsVisible = state.contentsOpen
         val styles = readerTextStyles(state.edition.language, settings)
 
         ScrollToTarget(state.scrollTarget, listState)
         SavePlaceWhileReading(state.blocks, listState, viewModel::onPositionSettled)
 
         BackHandler(enabled = contentsVisible || controlsVisible) {
-            if (contentsVisible) contentsVisible = false else controlsVisible = false
+            if (contentsVisible) viewModel.hideContents() else controlsVisible = false
         }
 
         Box(modifier = Modifier.fillMaxSize().background(HaoTheme.colors.paper)) {
@@ -113,6 +113,7 @@ fun ReaderScreen(
                     listState = listState,
                     nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
                     onNextChapter = viewModel::openNextChapter,
+                    onOpenContents = viewModel::showContents,
                     onTap = { controlsVisible = !controlsVisible },
                 )
             }
@@ -144,7 +145,7 @@ fun ReaderScreen(
                     chapterTitle = state.chapter?.title.orEmpty(),
                     settings = settings,
                     onChange = viewModel::updateSettings,
-                    onOpenContents = { contentsVisible = true },
+                    onOpenContents = viewModel::showContents,
                 )
             }
 
@@ -154,21 +155,21 @@ fun ReaderScreen(
                 exit = fadeOut(tween(HaoMotion.STANDARD)),
             ) {
                 val currentSection by remember(state.blocks) {
-                    derivedStateOf { state.blocks.getOrNull(listState.firstVisibleItemIndex)?.section }
+                    derivedStateOf {
+                        state.blocks.getOrNull((listState.firstVisibleItemIndex - LIST_OFFSET).coerceAtLeast(0))?.section
+                    }
                 }
                 ReaderContents(
                     edition = state.edition,
                     currentChapterId = state.chapter?.id,
                     currentSections = state.blocks.sections(),
                     currentSection = currentSection,
-                    onClose = { contentsVisible = false },
+                    onClose = viewModel::hideContents,
                     onOpenChapter = { chapter ->
-                        contentsVisible = false
                         controlsVisible = false
                         viewModel.openChapter(chapter)
                     },
                     onOpenSection = { section ->
-                        contentsVisible = false
                         controlsVisible = false
                         state.chapter?.let { viewModel.openChapter(it, section.blockIndex) }
                     },
@@ -186,6 +187,7 @@ private fun ChapterText(
     listState: LazyListState,
     nextChapterTitle: String?,
     onNextChapter: () -> Unit,
+    onOpenContents: () -> Unit,
     onTap: () -> Unit,
 ) {
     val margin = readerMargin(settings.margin)
@@ -207,13 +209,23 @@ private fun ChapterText(
             bottom = bottom + HaoTheme.spacing.xxl,
         ),
     ) {
+        // The contents sit at the head of every chapter, where a reader looks for them.
+        item(key = "contents-top") {
+            HaoTextLink(
+                text = "Contents",
+                onClick = onOpenContents,
+                modifier = Modifier.padding(bottom = HaoTheme.spacing.md),
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+            )
+        }
         itemsIndexed(blocks, key = { _, block -> block.index }) { _, block ->
             when (block.kind) {
                 ReaderBlock.Kind.CHAPTER_TITLE -> Text(
                     text = block.text,
                     style = styles.chapterTitle,
                     color = HaoTheme.colors.ink,
-                    modifier = Modifier.padding(bottom = HaoTheme.spacing.xl),
+                    modifier = Modifier.padding(bottom = headingGap),
                 )
                 ReaderBlock.Kind.HEADING -> Text(
                     text = block.text,
@@ -239,6 +251,12 @@ private fun ChapterText(
                         color = HaoTheme.colors.ink,
                     )
                 }
+                HaoTextLink(
+                    text = "Contents",
+                    onClick = onOpenContents,
+                    style = HaoTheme.type.caption,
+                    color = HaoTheme.colors.inkSoft,
+                )
             }
         }
     }
@@ -249,10 +267,16 @@ private fun ChapterText(
 private fun ScrollToTarget(target: ScrollTarget?, listState: LazyListState) {
     LaunchedEffect(target?.token) {
         val t = target ?: return@LaunchedEffect
-        listState.scrollToItem(t.blockIndex)
+        // At a chapter's start, show its head, Contents link included.
+        if (t.blockIndex == 0 && t.offsetFraction == 0f) {
+            listState.scrollToItem(0)
+            return@LaunchedEffect
+        }
+        val item = t.blockIndex + LIST_OFFSET
+        listState.scrollToItem(item)
         if (t.offsetFraction > 0f) {
-            val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == t.blockIndex }?.size ?: 0
-            if (size > 0) listState.scrollToItem(t.blockIndex, (size * t.offsetFraction).toInt())
+            val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item }?.size ?: 0
+            if (size > 0) listState.scrollToItem(item, (size * t.offsetFraction).toInt())
         }
     }
 }
@@ -271,9 +295,11 @@ private fun SavePlaceWhileReading(
     val save by rememberUpdatedState(onSettled)
     fun current(): Pair<Int, Float>? {
         if (blocks.isEmpty()) return null
-        val index = listState.firstVisibleItemIndex
+        val item = listState.firstVisibleItemIndex
+        if (item < LIST_OFFSET) return 0 to 0f
+        val index = item - LIST_OFFSET
         if (index !in blocks.indices) return null
-        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
+        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item }?.size ?: 0
         val fraction = if (size > 0) listState.firstVisibleItemScrollOffset.toFloat() / size else 0f
         return index to fraction
     }
@@ -341,3 +367,6 @@ private fun Unavailable(onRetry: () -> Unit, onBack: () -> Unit) {
 }
 
 private const val SAVE_DELAY_MS = 1_000L
+
+/** List items before the first block: the Contents link at the chapter's head. */
+private const val LIST_OFFSET = 1
