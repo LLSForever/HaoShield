@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hǎo Shield</string>
-    <string name="accessibility_service_description">Hǎo Shield gently protects your attention by pausing blocked apps during a protected session.</string>
+    <string name="accessibility_service_description">Hǎo Shield gently protects your attention by pausing blocked apps during a protected session. If you turn on Websites in Settings, it also reads your browser\'s address bar to rest the sites you choose. Nothing it sees leaves your phone.</string>
     <string name="overlay_protected_title">Protected</string>
     <string name="overlay_protected_message">This app is resting.\nReturn when you choose.</string>
     <string name="overlay_relock_message">Your time with this app has passed.\nStep away, or renew your intention.</string>
     <string name="overlay_unblock_action">Unblock with intention</string>
     <string name="overlay_step_away_action">Step away</string>
     <string name="overlay_open_session_action">Return to your session</string>
+    <string name="overlay_site_protected_message">This site is resting.\nReturn when you choose.</string>
+    <string name="overlay_site_hours_message">This site rests in the hours you set.\nReturn when you choose.</string>
+    <string name="overlay_site_allowance_message">Today\'s time with these sites has passed.\nThey return tomorrow.</string>
+    <string name="overlay_site_relock_message">Your time with this site has passed.\nStep away, or renew your intention.</string>
 
     <string name="notification_channel_session">Protected time</string>
     <string name="notification_channel_session_description">A quiet, silent reminder while a session is running.</string>

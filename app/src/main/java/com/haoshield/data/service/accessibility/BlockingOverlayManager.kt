@@ -77,6 +77,8 @@ class BlockingOverlayManager @Inject constructor(
         onStepAway: () -> Unit,
         onOpenSession: () -> Unit,
         isRelock: Boolean = false,
+        messageRes: Int? = null,
+        showOpenSession: Boolean = true,
     ) {
         if (!canDrawOverlay() || attached) return
 
@@ -84,8 +86,9 @@ class BlockingOverlayManager @Inject constructor(
 
         // A re-lock (a temporary unblock that expired) reads differently from a first block — it
         // acknowledges the time that passed and invites renewal rather than just "resting".
+        // A site brings its own words: what rests is a site, and not always for a session.
         view.findViewById<TextView>(R.id.overlay_message).setText(
-            if (isRelock) R.string.overlay_relock_message else R.string.overlay_protected_message,
+            messageRes ?: if (isRelock) R.string.overlay_relock_message else R.string.overlay_protected_message,
         )
 
         // Rewire the actions each time — the callbacks close over the current blocked package.
@@ -93,8 +96,12 @@ class BlockingOverlayManager @Inject constructor(
             .setOnClickListener { onUnblock() }
         view.findViewById<TextView>(R.id.overlay_step_away_action)
             .setOnClickListener { onStepAway() }
-        view.findViewById<TextView>(R.id.overlay_open_session_action)
-            .setOnClickListener { onOpenSession() }
+        // Outside a session (a site resting for set hours or a spent allowance) there is no
+        // session to return to. The view is reused, so its visibility is set every time.
+        view.findViewById<TextView>(R.id.overlay_open_session_action).apply {
+            visibility = if (showOpenSession) View.VISIBLE else View.GONE
+            setOnClickListener { onOpenSession() }
+        }
 
         runCatching { windowManager.addView(view, overlayParams) }
             .onSuccess { attached = true }

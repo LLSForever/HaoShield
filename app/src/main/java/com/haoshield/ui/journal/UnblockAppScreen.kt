@@ -40,8 +40,9 @@ fun UnblockAppScreen(
         if (uiState.isCompleted) {
             // The intention is written and the app is allowed for this session — take the user
             // straight into it, so unblocking feels like opening the app, not filling a form.
-            val launchIntent = context.packageManager
-                .getLaunchIntentForPackage(uiState.packageName)
+            // For a site, that is the browser it was resting in, which comes back on the same page.
+            val launchIntent = uiState.openPackage
+                ?.let(context.packageManager::getLaunchIntentForPackage)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (launchIntent != null) {
                 context.startActivity(launchIntent)
@@ -60,7 +61,7 @@ fun UnblockAppScreen(
         HaoBackLink(onClick = onCancel, label = "Cancel")
 
         Text(
-            text = "Unblock for this session",
+            text = if (uiState.isSite) "Unblock this site" else "Unblock for this session",
             style = HaoTheme.type.heading,
             color = HaoTheme.colors.ink,
         )
@@ -73,7 +74,11 @@ fun UnblockAppScreen(
         )
 
         Text(
-            text = "Why do you need this app right now?",
+            text = if (uiState.isSite) {
+                "Why do you need this site right now?"
+            } else {
+                "Why do you need this app right now?"
+            },
             modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.md),
             style = HaoTheme.type.body,
             color = HaoTheme.colors.inkSoft,
@@ -85,7 +90,7 @@ fun UnblockAppScreen(
             modifier = Modifier.fillMaxWidth(),
             placeholder = "A short, honest intention…",
             minLines = 4,
-            enabled = uiState.hasActiveSession && !uiState.isSubmitting,
+            enabled = uiState.canUnblock && !uiState.isSubmitting,
         )
 
         Text(
@@ -123,7 +128,7 @@ fun UnblockAppScreen(
         HaoPrimaryButton(
             text = if (uiState.isSubmitting) "Saving…" else "Unblock with intention",
             onClick = viewModel::onSubmitUnblock,
-            enabled = uiState.hasActiveSession && !uiState.isSubmitting,
+            enabled = uiState.canUnblock && !uiState.isSubmitting,
             modifier = Modifier.fillMaxWidth(),
         )
     }

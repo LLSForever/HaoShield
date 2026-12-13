@@ -6,12 +6,18 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import com.haoshield.MainActivity
+import com.haoshield.R
 import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.service.AccessibilityAppBlockingService
+import com.haoshield.data.websites.BrowserAddressReader
+import com.haoshield.data.websites.WebsiteGate
 import com.haoshield.domain.service.SessionManager
+import com.haoshield.domain.websites.RestReason
+import com.haoshield.domain.websites.WebsiteVerdict
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 @AndroidEntryPoint
 class AppBlockingAccessibilityService : AccessibilityService() {
@@ -34,6 +41,8 @@ class AppBlockingAccessibilityService : AccessibilityService() {
     @Inject lateinit var sessionManager: SessionManager
 
     @Inject lateinit var settings: SettingsPreferencesDataStore
+
+    @Inject lateinit var websiteGate: WebsiteGate
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -60,9 +69,24 @@ class AppBlockingAccessibilityService : AccessibilityService() {
     // Scheduled re-evaluation when a temporary unblock expires while its app is still foreground.
     private var recheckJob: Job? = null
 
+    // Websites. A browser's page changes without its window changing, so its address bar is read
+    // again on content changes, a moment after they settle.
+    private var browserContentJob: Job? = null
+
+    // Re-reads the browser when a site's pass ends or its allowance runs down while it is showing.
+    private var siteRecheckJob: Job? = null
+
+    // The browser whose listed site is open on today's allowance, and since when; null when none.
+    private var countingBrowser: String? = null
+    private var countingSince: Long = 0L
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val type = event.eventType
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            onContentChanged(event.packageName?.toString())
+            return
+        }
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             type != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) {
@@ -107,6 +131,9 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         }
         accessibilityButtonCallback = null
         recheckJob?.cancel()
+        browserContentJob?.cancel()
+        siteRecheckJob?.cancel()
+        stopCountingBlocking()
         hideBoundary()
         AccessibilityAppBlockingService.setRunning(false)
         serviceScope.cancel()
@@ -124,6 +151,15 @@ class AppBlockingAccessibilityService : AccessibilityService() {
     }
 
     private suspend fun evaluate(packageName: String, canHide: Boolean, isRelock: Boolean) {
+        // Leaving a browser for any real app stops the allowance's clock. The keyboard and the
+        // notification shade are not a change of app, so a site's time runs on under them.
+        if (packageName != currentInputMethodPackage() &&
+            packageName !in TRANSIENT_SYSTEM_PACKAGES &&
+            !BrowserAddressReader.isBrowser(packageName)
+        ) {
+            siteRecheckJob?.cancel()
+            settleCounting(newBrowser = null)
+        }
         when {
             // Our own windows (protected overlay, unblock screen) manage the boundary explicitly.
             packageName == applicationContext.packageName -> return
@@ -144,6 +180,9 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             // is exactly the app-switch escape. It comes down only by the user's choice, session
             // end, or a genuinely allowed app taking the screen.
             overlayManager.isShowing && isHomeApp(packageName) -> return
+            // A browser that isn't itself blocked: the site it shows decides.
+            BrowserAddressReader.isBrowser(packageName) ->
+                evaluateBrowser(packageName, canHide, isRelock)
             else -> {
                 // A temporarily-unblocked app: schedule the boundary's return at expiry, so it
                 // re-covers even if the user never leaves the app. Otherwise only dismiss on a
@@ -177,7 +216,12 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showBoundary(packageName: String, isRelock: Boolean) {
+    private fun showBoundary(
+        packageName: String,
+        isRelock: Boolean,
+        messageRes: Int? = null,
+        showOpenSession: Boolean = true,
+    ) {
         if (!overlayManager.canDrawOverlay()) {
             // Without overlay permission we can't show the calm screen; at least step the user away.
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -203,6 +247,8 @@ class AppBlockingAccessibilityService : AccessibilityService() {
                 launchSession()
             },
             isRelock = isRelock,
+            messageRes = messageRes,
+            showOpenSession = showOpenSession,
         )
 
         // Dismiss the resting app rather than leaving it live underneath. The overlay is not part
@@ -211,6 +257,112 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         // expose, and the boundary itself stays up (see the launcher guard in [evaluate]).
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
+
+    /** A browser's page changed. Read its address bar once the changes settle. */
+    private fun onContentChanged(packageName: String?) {
+        if (packageName == null || !BrowserAddressReader.isBrowser(packageName)) return
+        browserContentJob?.cancel()
+        browserContentJob = serviceScope.launch {
+            delay(CONTENT_SETTLE_MILLIS)
+            // Only the browser on screen counts, not one updating behind another window.
+            val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (active != packageName) return@launch
+            evaluateBrowser(packageName, canHide = false, isRelock = false)
+        }
+    }
+
+    /**
+     * The site in [browser]'s address bar against the website setting. A browser whose bar can't be
+     * read just now (hidden while scrolling, being typed in) changes nothing on screen.
+     */
+    private suspend fun evaluateBrowser(browser: String, canHide: Boolean, isRelock: Boolean) {
+        val host = BrowserAddressReader.read(rootInActiveWindow, browser)
+        if (host == null) {
+            // Not a site boundary's business; an app's boundary follows the usual rule.
+            if (canHide && WebsiteGate.siteIn(coveredPackage.orEmpty()) == null) hideBoundary()
+            return
+        }
+        val (site, verdict) = websiteGate.decide(host)
+        siteRecheckJob?.cancel()
+        when (verdict) {
+            is WebsiteVerdict.Rest -> {
+                settleCounting(newBrowser = null)
+                if (site != null) showSiteBoundary(site, browser, verdict.reason, isRelock)
+            }
+            is WebsiteVerdict.Counting -> {
+                settleCounting(newBrowser = browser)
+                scheduleSiteRecheck(browser, verdict.remainingMillis.coerceAtMost(COUNT_TICK_MILLIS))
+                if (canHide) hideBoundary()
+            }
+            WebsiteVerdict.Open -> {
+                settleCounting(newBrowser = null)
+                // A site through on a written pass: the boundary returns when the pass ends.
+                site?.let { websiteGate.passRemainingMillis(it) }?.let { remaining ->
+                    scheduleSiteRecheck(browser, remaining + RECHECK_SLACK_MILLIS, isRelock = true)
+                }
+                if (canHide) hideBoundary()
+            }
+        }
+    }
+
+    private fun showSiteBoundary(site: String, browser: String, reason: RestReason, isRelock: Boolean) {
+        websiteGate.lastBrowser = browser
+        val message = when {
+            isRelock -> R.string.overlay_site_relock_message
+            reason == RestReason.PROTECTED_TIME -> R.string.overlay_site_protected_message
+            reason == RestReason.SET_HOURS -> R.string.overlay_site_hours_message
+            else -> R.string.overlay_site_allowance_message
+        }
+        showBoundary(
+            packageName = WebsiteGate.keyFor(site),
+            isRelock = isRelock,
+            messageRes = message,
+            showOpenSession = reason == RestReason.PROTECTED_TIME,
+        )
+    }
+
+    private fun scheduleSiteRecheck(browser: String, afterMillis: Long, isRelock: Boolean = false) {
+        siteRecheckJob = serviceScope.launch {
+            delay(afterMillis.coerceAtLeast(0L))
+            val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (active != browser || !isInteractive()) {
+                // The screen went off or the browser went behind something: stop the clock here,
+                // and the next event starts it again.
+                settleCounting(newBrowser = null)
+                return@launch
+            }
+            evaluateBrowser(browser, canHide = false, isRelock = isRelock)
+        }
+    }
+
+    /**
+     * Adds the time since counting began to today's allowance, then counts on for [newBrowser], or
+     * stops when it is null.
+     */
+    private suspend fun settleCounting(newBrowser: String?) {
+        val now = System.currentTimeMillis()
+        // Still on the same browser: let the time gather rather than write on every scroll.
+        if (newBrowser != null && newBrowser == countingBrowser && now - countingSince < COUNT_TICK_MILLIS) {
+            return
+        }
+        if (countingBrowser != null) {
+            websiteGate.recordUse(now - countingSince)
+        }
+        countingBrowser = newBrowser
+        countingSince = now
+    }
+
+    /** As [settleCounting] to nothing, for when the service is going and can't wait to write. */
+    private fun stopCountingBlocking() {
+        val elapsed = System.currentTimeMillis() - countingSince
+        if (countingBrowser != null && elapsed > 0) {
+            runBlocking { websiteGate.recordUse(elapsed) }
+        }
+        countingBrowser = null
+    }
+
+    private fun isInteractive(): Boolean =
+        (getSystemService(POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
 
     /**
      * Any installed launcher, resolved live so OEM launchers and a changed default are honoured.
@@ -299,6 +451,12 @@ class AppBlockingAccessibilityService : AccessibilityService() {
 
         // A little past the exact expiry, so the allowance has definitely lapsed when we re-check.
         private const val RECHECK_SLACK_MILLIS = 500L
+
+        // Address bars update in bursts as a page loads; read once they settle.
+        private const val CONTENT_SETTLE_MILLIS = 300L
+
+        // While a site is open on the allowance, its time is written down this often.
+        private const val COUNT_TICK_MILLIS = 30_000L
 
         fun isServiceEnabled(context: Context): Boolean {
             val enabledServices = Settings.Secure.getString(

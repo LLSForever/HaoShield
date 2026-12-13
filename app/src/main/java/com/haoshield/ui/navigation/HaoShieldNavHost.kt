@@ -32,6 +32,7 @@ import com.haoshield.ui.protectedscreen.ProtectedScreen
 import com.haoshield.ui.reflection.ReflectionScreen
 import com.haoshield.ui.scanner.QrScannerScreen
 import com.haoshield.ui.settings.SettingsScreen
+import com.haoshield.ui.websites.WebsitesScreen
 import com.haoshield.ui.setup.SetupScreen
 
 @Composable
@@ -109,6 +110,7 @@ fun HaoShieldNavHost(
                 onNavigateToIntro = { navController.navigate(Route.Intro.path) },
                 onNavigateToBlockedApps = { navController.navigate(Route.BlockedApps.path) },
                 onNavigateToGong = { navController.navigate(Route.Gong.path) },
+                onNavigateToWebsites = { navController.navigate(Route.Websites.path) },
                 // The door reuses the session's own without-your-Shield flow rather than a
                 // second copy of it living here.
                 onLeaveWithoutShield = {
@@ -181,6 +183,11 @@ fun HaoShieldNavHost(
             BlockedAppsScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToAppPicker = { navController.navigate(Route.AppPicker.path) },
+            )
+        }
+        composable(Route.Websites.path) {
+            WebsitesScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable(Route.AppPicker.path) {
