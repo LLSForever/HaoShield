@@ -1,6 +1,5 @@
 package com.haoshield.ui.blockedapps
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -31,6 +28,7 @@ import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.art.FullBleedArt
 
 @Composable
 fun BlockedAppsScreen(
@@ -106,15 +104,13 @@ fun BlockedAppsScreen(
             )
         }
 
-        // The ridgeline at the foot of the page — a boundary drawn in one line, in the same
-        // register as the journal's mountains. Stone: furniture, not a picture to look at.
-        Image(
-            painter = painterResource(R.drawable.ill_div_pines),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = HaoTheme.spacing.xl),
-            colorFilter = ColorFilter.tint(HaoTheme.colors.stone),
+        // The ridgeline at the foot of the page, edge to edge — a boundary drawn in one line, in
+        // the same register as the journal's mountains. Stone: furniture, not a picture to look at.
+        FullBleedArt(
+            drawable = R.drawable.ill_div_pines,
+            tint = HaoTheme.colors.stone,
+            bleed = HaoTheme.spacing.screenH,
+            modifier = Modifier.padding(top = HaoTheme.spacing.xl),
         )
 
         Spacer(modifier = Modifier.padding(bottom = HaoTheme.spacing.xxl))

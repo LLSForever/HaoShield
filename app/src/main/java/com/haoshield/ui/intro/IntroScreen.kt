@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -28,8 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.haoshield.R
@@ -39,6 +36,7 @@ import com.haoshield.ui.components.haoSealed
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
 import kotlinx.coroutines.launch
+import com.haoshield.ui.art.FullBleedArt
 
 @Composable
 fun IntroScreen(
@@ -121,6 +119,8 @@ fun IntroScreen(
 
 // One small piece above each page's title, keyed by position. The drawable ids live here
 // rather than on IntroPage, which is shared commonMain data and cannot carry them.
+private val INTRO_ART_MAX_HEIGHT = 280.dp
+
 private val IntroArt = listOf(
     R.drawable.ill_intro_nature,
     R.drawable.ill_intro_pulled,
@@ -147,13 +147,14 @@ private fun IntroPageContent(page: IntroPage, artRes: Int?) {
         }
 
         if (artRes != null) {
-            // Drawn at intrinsic size — the assets are exported at 3x their dp width for
-            // xxhdpi, so no modifier is the manifest size. Tinted, not baked, like the
-            // journal pieces, so the drawing follows Calm and Dusk.
-            Image(
-                painter = painterResource(artRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
+            // Each page opens on its drawing laid edge to edge, cropped rather than shrunk; the
+            // tall pieces are held to a band so the page's words still begin on screen. Tinted,
+            // not baked, like the journal pieces, so the drawing follows Calm and Dusk.
+            FullBleedArt(
+                drawable = artRes,
+                tint = HaoTheme.colors.inkSoft,
+                bleed = HaoTheme.spacing.screenH,
+                maxHeight = INTRO_ART_MAX_HEIGHT,
             )
             Spacer(modifier = Modifier.height(HaoTheme.spacing.md))
         }

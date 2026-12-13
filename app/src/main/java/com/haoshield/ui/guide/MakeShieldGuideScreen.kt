@@ -26,16 +26,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +44,7 @@ import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoSecondaryButton
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.art.FullBleedArt
 
 @Composable
 fun MakeShieldGuideScreen(
@@ -159,13 +158,13 @@ private fun GuideContentStep(
                 modifier = Modifier.padding(top = HaoTheme.spacing.sm),
             )
 
-            // Hands folding paper — the craft this page teaches. Tinted, not baked, so the
-            // drawing follows Calm and Dusk.
-            Image(
-                painter = painterResource(R.drawable.ill_guide_folding),
-                contentDescription = null,
+            // Hands folding paper — the craft this page teaches — edge to edge across the page.
+            // Tinted, not baked, so the drawing follows Calm and Dusk.
+            FullBleedArt(
+                drawable = R.drawable.ill_guide_folding,
+                tint = HaoTheme.colors.inkSoft,
+                bleed = HaoTheme.spacing.screenH,
                 modifier = Modifier.padding(top = HaoTheme.spacing.lg),
-                colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
             )
         }
 
@@ -485,14 +484,14 @@ private fun RegistrationSuccessStep(message: String, onContinue: () -> Unit) {
             color = HaoTheme.colors.inkSoft,
         )
 
-        // Cranes taking flight, their crowns the palette's one accent — the only piece that
-        // keeps its own colour, so no tint here; drawable-night carries its dusk form.
-        Image(
-            painter = painterResource(R.drawable.ill_div_cranes),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(top = HaoTheme.spacing.xl),
+        // Cranes taking flight across the whole width, their crowns the palette's one accent —
+        // the only piece that keeps its own colour, so no tint here; drawable-night carries its
+        // dusk form.
+        FullBleedArt(
+            drawable = R.drawable.ill_div_cranes,
+            tint = null,
+            bleed = HaoTheme.spacing.screenH,
+            modifier = Modifier.padding(top = HaoTheme.spacing.xl),
         )
 
         Spacer(modifier = Modifier.height(HaoTheme.spacing.xl))

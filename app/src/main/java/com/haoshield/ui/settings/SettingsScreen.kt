@@ -247,7 +247,7 @@ fun SettingsScreen(
 
         // --- ABOUT ---
         HaoSectionLabel("ABOUT", topDivider = true)
-        LinkRow(title = "Make Your Own Shield", onClick = onNavigateToGuide)
+        LinkRow(title = "Make your Hǎo Shield", onClick = onNavigateToGuide)
         LinkRow(title = "Permissions", onClick = onNavigateToPermissions)
         LinkRow(title = "Replay introduction", onClick = onNavigateToIntro)
 
