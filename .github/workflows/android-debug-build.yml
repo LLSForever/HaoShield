@@ -67,9 +67,14 @@ jobs:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            mkdir -p ~/.android
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
-            echo "Using the shared debug keystore from DEBUG_KEYSTORE_BASE64."
+            KEYSTORE="$RUNNER_TEMP/debug.keystore"
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            # app/build.gradle.kts signs debug builds with this file when the variable is set.
+            echo "DEBUG_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+            # The certificate's fingerprint is public; the build below must be signed with it.
+            EXPECTED="$(keytool -exportcert -alias androiddebugkey -keystore "$KEYSTORE" -storepass android | sha256sum | cut -d' ' -f1)"
+            echo "EXPECTED_SIGNER=$EXPECTED" >> "$GITHUB_ENV"
+            echo "Using the shared debug keystore from DEBUG_KEYSTORE_BASE64 (certificate SHA-256 $EXPECTED)."
           else
             echo "::warning::DEBUG_KEYSTORE_BASE64 is not set. This build gets a throwaway debug key, so you may have to uninstall the app before installing it."
           fi
@@ -108,6 +113,10 @@ jobs:
             echo "signer=${SIGNER}"
           } > build-info.txt
           cat build-info.txt
+          if [ -n "${EXPECTED_SIGNER:-}" ] && [ -n "$SIGNER" ] && [ "${SIGNER,,}" != "$EXPECTED_SIGNER" ]; then
+            echo "::error::The APK is signed with $SIGNER, not the shared key $EXPECTED_SIGNER. Phones couldn't update to it."
+            exit 1
+          fi
 
       - name: Upload the APK as a run artifact
         uses: actions/upload-artifact@v4

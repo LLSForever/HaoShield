@@ -27,7 +27,25 @@ android {
         buildConfigField("boolean", "TEST_BUILD_UPDATES", (ciRunNumber != null).toString())
     }
 
+    // CI signs every test build with one shared key (the DEBUG_KEYSTORE_BASE64 secret, restored to
+    // the path in DEBUG_KEYSTORE_PATH), named here outright rather than left to wherever the build
+    // tools look for a debug key: a new key per build means no build can update over the last.
+    // Without the variable, local builds keep the computer's own debug key.
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("DEBUG_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { path ->
+                storeFile = file(path)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
