@@ -81,7 +81,10 @@ exists to resist.
   reader loads the books from `en.falundafa.org` and `gb.falundafa.org`, and Practise plays
   the five exercises' music from `media.falundafa.org`; each can keep a copy on the phone
   for offline use. A recording you add to a practice by link is played from the address
-  you gave. No other host is contacted, and nothing about you is sent. No accounts, no
+  you gave. Test builds (the ones CI publishes) also ask GitHub for the newest test build
+  when the app opens, at most every few hours; that can be turned off in Settings > Updates
+  (see [docs/updates.md](docs/updates.md)). No other host is contacted, and nothing about
+  you is sent. No accounts, no
   analytics, no cloud. The journal, your reading place, your practices and the saved
   copies live and die on the device.
 - **No scores.** Nothing is counted at you — no streaks, no graphs of your failures, no

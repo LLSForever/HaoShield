@@ -50,6 +50,7 @@ import com.haoshield.ui.launcher.HomeScreenSettingsSection
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.update.UpdatesSettingsSection
 
 @Composable
 fun SettingsScreen(
@@ -252,6 +253,9 @@ fun SettingsScreen(
             selected = uiState.theme == ThemePreference.DARK,
             onClick = { viewModel.onSelectTheme(ThemePreference.DARK) },
         )
+
+        // --- UPDATES ---
+        UpdatesSettingsSection()
 
         // --- ABOUT ---
         HaoSectionLabel("ABOUT", topDivider = true)

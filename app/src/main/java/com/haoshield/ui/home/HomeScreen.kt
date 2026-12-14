@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.domain.model.BlockingMode
@@ -56,15 +58,24 @@ import com.haoshield.ui.launcher.LocalHomeScreen
 import com.haoshield.ui.navigation.Route
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.update.UpdateLine
+import com.haoshield.ui.update.UpdateViewModel
 
 @Composable
 fun HomeScreen(
     onNavigate: (String) -> Unit,
     onNavigateToProtected: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.homeState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // Test builds look for a newer one when Home opens; the updater itself keeps that to once
+    // every few hours, and only if you've left it on in Settings.
+    LaunchedEffect(updateViewModel) { updateViewModel.onAppOpened() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updateViewModel.onResume() }
 
     // Asked at the moment it means something — you're about to begin protected time, and the
     // notification is what will hold it. Declining is fine: the session runs regardless, just
@@ -205,6 +216,19 @@ fun HomeScreen(
             }
 
             Spacer(modifier = Modifier.weight(1f))
+
+            // A newer test build, said once and quietly, never while protected time runs.
+            // "Not now" sets that build aside; Settings still offers it.
+            val update = updateState
+            if (update != null && uiState.phase == HomePhase.Idle) {
+                UpdateLine(
+                    state = update,
+                    viewModel = updateViewModel,
+                    centred = true,
+                    offerNotNow = true,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.sm),
+                )
+            }
 
             Row(
                 modifier = Modifier.padding(top = HaoTheme.spacing.sm),
