@@ -111,7 +111,6 @@ fun HaoShieldNavHost(
                 onNavigateToPermissions = { navController.navigate(Route.Permissions.path) },
                 onNavigateToIntro = { navController.navigate(Route.Intro.path) },
                 onNavigateToBlockedApps = { navController.navigate(Route.BlockedApps.path) },
-                onNavigateToGong = { navController.navigate(Route.Gong.path) },
                 onNavigateToWebsites = { navController.navigate(Route.Websites.path) },
                 // The door reuses the session's own without-your-Shield flow rather than a
                 // second copy of it living here.
@@ -285,6 +284,7 @@ fun HaoShieldNavHost(
                     navController.navigate(Route.PracticeSession.path) { launchSingleTop = true }
                 },
                 onOpenEditor = { id -> navController.navigate(Route.PracticeEditor.createRoute(id)) },
+                onOpenGong = { navController.navigate(Route.Gong.path) { launchSingleTop = true } },
             )
         }
         composable(

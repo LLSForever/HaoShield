@@ -36,7 +36,7 @@ fun GongEnso(
     Canvas(modifier = modifier) {
         val radius = min(size.width, size.height) / 2f * 0.86f
         val center = Offset(size.width / 2f, size.height / 2f)
-        val weight = radius * 0.11f
+        val weight = radius * 0.08f
         traceColor?.let { drawBrush(center, radius, weight, it, 1f) }
         if (drawn > 0f) drawBrush(center, radius, weight, color, drawn.coerceIn(0f, 1f))
         if (showPlay) drawPlay(center, radius * 0.34f, color, weight * 0.32f)

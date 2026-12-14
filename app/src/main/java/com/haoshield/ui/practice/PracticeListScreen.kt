@@ -37,6 +37,7 @@ fun PracticeListScreen(
     onNavigateBack: () -> Unit,
     onOpenSession: () -> Unit,
     onOpenEditor: (String) -> Unit,
+    onOpenGong: () -> Unit,
     viewModel: PracticeListViewModel = hiltViewModel(),
 ) {
     val rows by viewModel.rows.collectAsStateWithLifecycle()
@@ -82,6 +83,14 @@ fun PracticeListScreen(
                 modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
             )
         }
+
+        // The gong timer for sending righteous thoughts, or any timed sitting, sits with the
+        // practices rather than in Settings, since it is something you do, not something you set.
+        GongEntry(onOpen = onOpenGong)
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = HaoTheme.spacing.lg),
+            color = HaoTheme.colors.stone,
+        )
 
         rows.forEach { row ->
             RoutineEntry(
@@ -140,6 +149,24 @@ fun PracticeListScreen(
             modifier = Modifier.padding(top = HaoTheme.spacing.xl, bottom = HaoTheme.spacing.lg),
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkFaint,
+        )
+    }
+}
+
+@Composable
+private fun GongEntry(onOpen: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(text = "Gong timer", style = HaoTheme.type.heading, color = HaoTheme.colors.ink)
+        Text(
+            text = "Sending righteous thoughts, or any sitting timed by the gong.",
+            modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+        )
+        HaoPrimaryButton(
+            text = "Open",
+            onClick = onOpen,
+            modifier = Modifier.padding(top = HaoTheme.spacing.md),
         )
     }
 }
