@@ -1,6 +1,7 @@
 package com.haoshield.data.reader
 
 import com.haoshield.domain.reader.ReaderBlock.Kind
+import com.haoshield.domain.reader.ReaderLibrary
 import com.haoshield.domain.reader.sections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,6 +89,57 @@ class BookPageParserTest {
         assertEquals(listOf("山中小庙" to "1", "冬天" to "2"), blocks.sections().map { it.title to it.anchor })
         val first = blocks.first { it.kind == Kind.PARAGRAPH }
         assertTrue("the full-width indent is kept", first.text.startsWith("　　山中"))
+    }
+
+    @Test
+    fun `short article page keeps its title and sign-off, with no sections`() {
+        val article = """
+            <html><head><title>BOOK</title></head>
+            <body>
+            <ul><li>Falundafa.org</li></ul>
+            <p><b>Millers’ Habits</b></p>
+            <p>The first paragraph is about how millers start their day, and it runs on a while.</p>
+            <p>The second paragraph is about how they end it, and it also runs on a while.</p>
+            <hr>
+            <p>A. Writer</p>
+            <p>April 15, 1996</p>
+            <hr>
+            <a href="jjyz.htm"><img src="up.gif"></a><a href="jjyz32.htm"><img src="right.gif"></a>
+            </body></html>
+        """.trimIndent()
+        // The contents spell the apostrophe plainly; only the letters have to agree.
+        val blocks = parser.parse(article, chapterTitle = "Millers' Habits")
+        assertEquals(Kind.CHAPTER_TITLE, blocks.first().kind)
+        assertEquals("Millers’ Habits", blocks.first().text)
+        assertTrue(blocks.sections().isEmpty())
+        assertEquals("April 15, 1996", blocks.last().text)
+        assertFalse(blocks.any { "Falundafa.org" in it.text })
+    }
+
+    @Test
+    fun `Chinese article's author and date are not read as sections`() {
+        val chinese = """
+            <html><body>
+            <p>磨坊</p>
+            <p>　　第一段很长，讲的是磨坊早上开门的事情，工人们一个一个走进来，把麦子倒进石磨。</p>
+            <p>小结</p>
+            <p>　　第二段也很长，讲的是傍晚关门以后的事情，河水还在流，水车慢慢地停下来了。</p>
+            <p>某作者</p>
+            <p>一九九六年四月十五日</p>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(chinese, chapterTitle = "磨坊")
+        assertEquals(listOf("小结"), blocks.sections().map { it.title })
+        val signOff = blocks.takeLast(2)
+        assertTrue(signOff.all { it.kind == Kind.PARAGRAPH && !it.startsSection })
+        assertEquals("1", signOff.last().section)
+    }
+
+    @Test
+    fun `every page on the shelf is on an allowed host`() {
+        ReaderLibrary.editions.flatMap { it.chapters }.forEach {
+            assertTrue(it.url, ReaderHosts.isAllowed(it.url))
+        }
     }
 
     @Test

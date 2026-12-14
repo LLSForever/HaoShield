@@ -156,7 +156,26 @@ class BookPageParser @Inject constructor() {
                 startsSection = startsSection,
             )
         }
-        return blocks
+        return withSignOffAsText(blocks)
+    }
+
+    /**
+     * A heading introduces the words after it, so short lines after the last paragraph are not
+     * headings. On the Chinese article pages of Essentials for Further Advancement the author and
+     * the date close each article as short unindented lines, which would otherwise read as
+     * sections.
+     */
+    private fun withSignOffAsText(blocks: List<ReaderBlock>): List<ReaderBlock> {
+        val lastParagraph = blocks.indexOfLast { it.kind == Kind.PARAGRAPH }
+        if (lastParagraph < 0) return blocks
+        val section = blocks[lastParagraph].section
+        return blocks.mapIndexed { i, block ->
+            if (i > lastParagraph && block.kind == Kind.HEADING) {
+                block.copy(kind = Kind.PARAGRAPH, section = section, startsSection = false)
+            } else {
+                block
+            }
+        }
     }
 
     private fun looksLikeHeading(line: Line, indentedPage: Boolean): Boolean {
