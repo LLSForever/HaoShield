@@ -97,7 +97,7 @@ jobs:
           APKSIGNER="$( (ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null || true) | sort -V | tail -1)/apksigner"
           if [ -x "$APKSIGNER" ]; then
             SIGNER="$("$APKSIGNER" verify --print-certs haoshield-debug.apk \
-              | grep -m1 'certificate SHA-256 digest' | awk -F': ' '{print $2}' || true)"
+              | grep -m1 'SHA-256 digest' | grep -oE '[0-9a-fA-F]{64}' | head -1 || true)"
           fi
           {
             echo "versionCode=${GITHUB_RUN_NUMBER}"
