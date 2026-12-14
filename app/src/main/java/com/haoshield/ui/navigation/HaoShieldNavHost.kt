@@ -36,7 +36,6 @@ import com.haoshield.ui.scanner.QrScannerScreen
 import com.haoshield.ui.settings.SettingsScreen
 import com.haoshield.ui.websites.WebsitesScreen
 import com.haoshield.ui.setup.SetupScreen
-import com.haoshield.ui.temple.TempleScreen
 
 @Composable
 fun HaoShieldNavHost(
@@ -249,13 +248,6 @@ fun HaoShieldNavHost(
         ) {
             GongEditorScreen(
                 onNavigateBack = { navController.popBackStack() },
-            )
-        }
-        composable(Route.Temple.path) {
-            TempleScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onOpenRead = { navController.navigate(Route.ReaderLibrary.path) },
-                onOpenPractise = { navController.navigate(Route.Practice.path) },
             )
         }
         composable(Route.Apps.path) {

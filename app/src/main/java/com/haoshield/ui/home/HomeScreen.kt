@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +40,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -230,84 +228,49 @@ fun HomeScreen(
                 )
             }
 
+            // The ways in, plain and evenly spaced across the width: the four places you go from
+            // here, and Apps as well when Hǎo Shield is the phone's home screen. Making a Shield
+            // lives in Settings, so Home stays with the practice.
             Row(
-                modifier = Modifier.padding(top = HaoTheme.spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.lg),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = HaoTheme.spacing.sm),
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                TextButton(onClick = { onNavigate(Route.Journal.path) }) {
-                    Text(text = "Journal", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
-                }
-                if (isHomeScreen) {
-                    TextButton(onClick = { onNavigate(Route.Apps.path) }) {
-                        Text(text = "Apps", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
-                    }
-                }
-                TextButton(onClick = { onNavigate(Route.Settings.path) }) {
-                    Text(text = "Settings", style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
-                }
-            }
-
-            // Until a first Shield exists, the way to make one waits quietly beneath the links,
-            // so the practice leads Home and the craft follows. Afterwards it lives in Settings.
-            if (uiState.phase == HomePhase.Idle && !uiState.hasAnyToken) {
-                TextButton(onClick = viewModel::onMakeShield) {
-                    Text(
-                        text = "Make your Hǎo Shield",
-                        style = HaoTheme.type.caption,
-                        color = HaoTheme.colors.inkSoft,
-                    )
-                }
+                HomeLink("Read") { onNavigate(Route.ReaderLibrary.path) }
+                HomeLink("Practise") { onNavigate(Route.Practice.path) }
+                HomeLink("Journal") { onNavigate(Route.Journal.path) }
+                if (isHomeScreen) HomeLink("Apps") { onNavigate(Route.Apps.path) }
+                HomeLink("Settings") { onNavigate(Route.Settings.path) }
             }
 
             // The temple's room. Held open here rather than overlapped, so the links sit in clear
             // air above it however tall the band comes out on a given screen.
-            Spacer(modifier = Modifier.height(templeBand + TEMPLE_LABEL_ROOM))
+            Spacer(modifier = Modifier.height(templeBand))
         }
 
         // The anchor piece: a far temple among pines, laid along the whole foot of the screen
         // and running under the gesture bar — the ground the screen stands on rather than a
         // picture placed on it. Cropped from the bottom so the band is all drawing and none of
         // the empty sky the render carries above the treeline.
-        //
-        // It is also the way in: the temple is the portal to Read and Practise. Its name sits
-        // just above the roofline so a tap's meaning is plain, and the whole band, name and
-        // drawing, is one button to a screen reader. Drawn last so it sits on top of the page.
-        val templeInteraction = remember { MutableInteractionSource() }
-        Column(
+        Image(
+            painter = painterResource(R.drawable.ill_home_temple),
+            contentDescription = null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .clickable(
-                    interactionSource = templeInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = "Enter the temple",
-                    onClick = { onNavigate(Route.Temple.path) },
-                )
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "The temple: Read and Practise"
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = "Read · Practise",
-                style = HaoTheme.type.caption,
-                color = HaoTheme.colors.inkSoft,
-                modifier = Modifier
-                    .height(TEMPLE_LABEL_ROOM)
-                    .wrapContentHeight(Alignment.Bottom),
-            )
-            Image(
-                painter = painterResource(R.drawable.ill_home_temple),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(templeBand),
-                alignment = Alignment.BottomCenter,
-                contentScale = ContentScale.Crop,
-                colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
-            )
-        }
+                .height(templeBand),
+            alignment = Alignment.BottomCenter,
+            contentScale = ContentScale.Crop,
+            colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
+        )
+    }
+}
+
+@Composable
+private fun HomeLink(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(text = label, style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
     }
 }
 
@@ -318,8 +281,6 @@ fun HomeScreen(
  */
 private const val TEMPLE_BAND_ASPECT = 2.12f
 
-/** The line above the roofline that names what the temple opens. */
-private val TEMPLE_LABEL_ROOM = 32.dp
 
 /** How far a swipe up on the home screen travels before it opens the apps. */
 private val SWIPE_TO_APPS = 72.dp
