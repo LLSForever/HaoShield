@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.haoshield.data.reader.OfflineState
 import com.haoshield.data.reader.ReaderRepository
 import com.haoshield.domain.reader.ReaderEdition
+import com.haoshield.domain.reader.ReaderLibrary
 import com.haoshield.domain.reader.ReadingPlace
 import com.haoshield.domain.reader.ReadingPlaceStore
-import com.haoshield.domain.reader.ZhuanFalun
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +39,7 @@ class ReaderLibraryViewModel @Inject constructor(
     val soundPlaying: StateFlow<Boolean?> = _soundPlaying.asStateFlow()
 
     init {
-        viewModelScope.launch { ZhuanFalun.editions.forEach { repository.refreshOfflineState(it) } }
+        viewModelScope.launch { ReaderLibrary.editions.forEach { repository.refreshOfflineState(it) } }
         viewModelScope.launch {
             sessionSound.sessionActive.collect { active ->
                 _soundPlaying.value = if (active) sessionSound.isPlaying() else null
@@ -47,19 +47,16 @@ class ReaderLibraryViewModel @Inject constructor(
         }
     }
 
+    /** One row per edition on the shelf, each with your place in it. */
     val rows: StateFlow<List<EditionRow>> = combine(
-        placeStore.observePlace(ZhuanFalun.English2018.id),
-        placeStore.observePlace(ZhuanFalun.ChineseSimplified.id),
+        combine(ReaderLibrary.editions.map { placeStore.observePlace(it.id) }) { it.toList() },
         repository.offlineStates(),
-    ) { english, chinese, offline ->
-        listOf(
-            row(ZhuanFalun.English2018, english, offline),
-            row(ZhuanFalun.ChineseSimplified, chinese, offline),
-        )
+    ) { places, offline ->
+        ReaderLibrary.editions.mapIndexed { i, edition -> row(edition, places[i], offline) }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ZhuanFalun.editions.map { EditionRow(it, null, 0f, null) },
+        initialValue = ReaderLibrary.editions.map { EditionRow(it, null, 0f, null) },
     )
 
     fun keepOffline(edition: ReaderEdition) = repository.startKeepingOffline(edition)

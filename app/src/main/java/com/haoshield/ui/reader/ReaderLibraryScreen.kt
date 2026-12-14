@@ -32,7 +32,7 @@ import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoTextLink
 import com.haoshield.ui.theme.HaoTheme
 
-/** The reader's front page: the book, its two editions, and where you are in each. */
+/** The reader's front page: the books on the shelf, each edition, and where you are in each. */
 @Composable
 fun ReaderLibraryScreen(
     onNavigateBack: () -> Unit,
@@ -69,7 +69,7 @@ fun ReaderLibraryScreen(
             color = HaoTheme.colors.ink,
         )
         Text(
-            text = "Zhuan Falun, opened where you left off.",
+            text = "Each book opens where you left off.",
             modifier = Modifier.padding(bottom = HaoTheme.spacing.xl),
             style = HaoTheme.type.body,
             color = HaoTheme.colors.inkSoft,

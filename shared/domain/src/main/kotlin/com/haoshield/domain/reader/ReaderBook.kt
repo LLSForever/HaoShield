@@ -43,56 +43,31 @@ data class ReaderEdition(
         indexOf(chapterId).takeIf { it > 0 }?.let { chapters.getOrNull(it - 1) }
 }
 
-/** Step one of the reading mode: Zhuan Falun, in the 2018 English translation and in Chinese. */
-object ZhuanFalun {
+/**
+ * Builds a contents list from the site's own pages, in order. Each entry is the page's file name
+ * and the title its contents give it; the file name, less its extension, becomes the chapter's
+ * stable id.
+ */
+fun chaptersOf(baseUrl: String, vararg pages: Pair<String, String>): List<ReaderChapter> =
+    pages.map { (file, title) ->
+        ReaderChapter(id = file.substringBeforeLast('.'), title = title, url = baseUrl + file)
+    }
 
-    private const val EN_BASE = "https://en.falundafa.org/eng/"
-    private const val GB_BASE = "https://gb.falundafa.org/chigb/"
+/**
+ * Every edition on the reader's shelf, in the order the shelf shows them.
+ *
+ * The shelf is plain data: a book is a title, an edition label and its contents list of pages.
+ * Adding another book, from any tradition, means adding a preset like [FalunDafaBooks] to
+ * [presets]; the reader, its contents, the offline copy and the allowed hosts all follow from it.
+ */
+object ReaderLibrary {
 
-    val English2018 = ReaderEdition(
-        id = "zfl_en_2018",
-        bookTitle = "Zhuan Falun",
-        editionLabel = "English · 2018 translation",
-        language = ReaderLanguage.ENGLISH,
-        chapters = listOf(
-            "0" to "On Dafa",
-            "1" to "The First Talk",
-            "2" to "The Second Talk",
-            "3" to "The Third Talk",
-            "4" to "The Fourth Talk",
-            "5" to "The Fifth Talk",
-            "6" to "The Sixth Talk",
-            "7" to "The Seventh Talk",
-            "8" to "The Eighth Talk",
-            "9" to "The Ninth Talk",
-            "post" to "Postscript",
-        ).map { (suffix, title) ->
-            ReaderChapter(id = "zfl_2018_$suffix", title = title, url = "${EN_BASE}zfl_2018_$suffix.html")
-        },
-    )
+    private val presets: List<List<ReaderEdition>> = listOf(FalunDafaBooks.editions)
 
-    val ChineseSimplified = ReaderEdition(
-        id = "zfl_gb",
-        bookTitle = "转法轮",
-        editionLabel = "中文 · 简体",
-        language = ReaderLanguage.CHINESE_SIMPLIFIED,
-        chapters = listOf(
-            "01" to "论语",
-            "1" to "第一讲",
-            "2" to "第二讲",
-            "3" to "第三讲",
-            "4" to "第四讲",
-            "5" to "第五讲",
-            "6" to "第六讲",
-            "7" to "第七讲",
-            "8" to "第八讲",
-            "9" to "第九讲",
-        ).map { (suffix, title) ->
-            ReaderChapter(id = "zfl_$suffix", title = title, url = "${GB_BASE}zfl_$suffix.htm")
-        },
-    )
-
-    val editions: List<ReaderEdition> = listOf(English2018, ChineseSimplified)
+    val editions: List<ReaderEdition> = presets.flatten()
 
     fun edition(id: String): ReaderEdition? = editions.firstOrNull { it.id == id }
+
+    /** The edition a reader opens with when it's given none. */
+    val default: ReaderEdition get() = editions.first()
 }

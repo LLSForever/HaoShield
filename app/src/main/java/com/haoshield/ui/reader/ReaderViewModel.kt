@@ -10,11 +10,11 @@ import com.haoshield.domain.reader.PlaceResolver
 import com.haoshield.domain.reader.ReaderBlock
 import com.haoshield.domain.reader.ReaderChapter
 import com.haoshield.domain.reader.ReaderEdition
+import com.haoshield.domain.reader.ReaderLibrary
 import com.haoshield.domain.reader.ReaderSettings
 import com.haoshield.domain.reader.ReaderSettingsStore
 import com.haoshield.domain.reader.ReadingPlace
 import com.haoshield.domain.reader.ReadingPlaceStore
-import com.haoshield.domain.reader.ZhuanFalun
 import com.haoshield.domain.service.Clock
 import com.haoshield.ui.navigation.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,8 +59,8 @@ class ReaderViewModel @Inject constructor(
     private val openAtContents: Boolean = savedStateHandle.get<Boolean>(Route.Reader.ARG_CONTENTS) == true
 
     private val edition: ReaderEdition =
-        savedStateHandle.get<String>(Route.Reader.ARG_EDITION)?.let(ZhuanFalun::edition)
-            ?: ZhuanFalun.English2018
+        savedStateHandle.get<String>(Route.Reader.ARG_EDITION)?.let(ReaderLibrary::edition)
+            ?: ReaderLibrary.default
 
     private val _state = MutableStateFlow(
         ReaderUiState(edition = edition, settings = ReaderSettings.defaultsFor(edition.language)),
