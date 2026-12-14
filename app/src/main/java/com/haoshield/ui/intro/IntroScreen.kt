@@ -117,16 +117,16 @@ fun IntroScreen(
     }
 }
 
-// One small piece above each page's title, keyed by position. The drawable ids live here
+// One line drawing above each page's title, keyed by position. The drawable ids live here
 // rather than on IntroPage, which is shared commonMain data and cannot carry them.
 private val INTRO_ART_MAX_HEIGHT = 280.dp
 
 private val IntroArt = listOf(
-    R.drawable.ill_intro_nature,
-    R.drawable.ill_intro_pulled,
-    R.drawable.ill_intro_space,
-    R.drawable.ill_intro_offers,
-    R.drawable.ill_intro_works,
+    R.drawable.line_intro_nature,
+    R.drawable.line_intro_pulled,
+    R.drawable.line_intro_space,
+    R.drawable.line_intro_offers,
+    R.drawable.line_intro_works,
 )
 
 @Composable
@@ -147,9 +147,9 @@ private fun IntroPageContent(page: IntroPage, artRes: Int?) {
         }
 
         if (artRes != null) {
-            // Each page opens on its drawing laid edge to edge, cropped rather than shrunk; the
-            // tall pieces are held to a band so the page's words still begin on screen. Tinted,
-            // not baked, like the journal pieces, so the drawing follows Calm and Dusk.
+            // Each page opens on one line drawing, a band across the head of the page that runs
+            // off both edges like the tree line on Home: light lines, no shading, nothing behind
+            // the words. Tinted, not baked, so the drawing follows Calm and Dusk.
             FullBleedArt(
                 drawable = artRes,
                 tint = HaoTheme.colors.inkSoft,

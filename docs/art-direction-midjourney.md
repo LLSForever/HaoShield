@@ -1,5 +1,8 @@
 # Hǎo Shield — Midjourney art direction
 
+> Superseded for the gong page, Read, Practise and the intro cards by
+> [art-direction-manuscript.md](art-direction-manuscript.md) (December 2026).
+
 The app already owns a visual language, set by the two journal pieces
 (`ill_open_window.png`, `ill_mountains.png`): **loose, confident hand-drawn ink line
 sketches** — a single dark line on white, sparse cross-hatching only where a shadow is
