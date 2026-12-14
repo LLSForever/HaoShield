@@ -23,7 +23,8 @@ class GongPlannerTest {
 
     private val srt = GongPresets.byId(GongPresets.SENDING_RIGHTEOUS_THOUGHTS)!!
         .create("srt")
-        .copy(enabled = true)
+        // The preset now brings a reminder; these tests check the sitting's own rings.
+        .copy(enabled = true, preAlertMinutes = 0)
 
     private fun at(zone: ZoneId, text: String) = LocalDateTime.parse(text).atZone(zone).toInstant()
 

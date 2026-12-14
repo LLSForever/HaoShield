@@ -72,10 +72,12 @@ class GongAlarmReceiver : BroadcastReceiver() {
             val s = schedules.firstOrNull { it.id == r.scheduleId } ?: return@any false
             deps.player().shouldSound(s.ringWhenSilent)
         }
-        // The warning before a sitting is a softer strike than the sitting itself.
-        val volume = schedule.volume * if (ring.kind == GongRingKind.PRE_ALERT) PRE_ALERT_SCALE else 1f
+        // The reminder before a sitting is softer than the sitting, and in its own sound.
+        val reminder = ring.kind == GongRingKind.PRE_ALERT
+        val volume = schedule.volume * if (reminder) PRE_ALERT_SCALE else 1f
+        val sound = if (reminder) schedule.preAlertSound else schedule.sound
 
-        val started = GongPlayerService.start(context, notice, schedule.sound, volume, audible)
+        val started = GongPlayerService.start(context, notice, sound, volume, audible)
         if (started) return
 
         // Android refused the service (an inexact alarm can't start one from the background).
@@ -84,7 +86,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
         if (audible) {
             withTimeoutOrNull(FALLBACK_SOUND_MILLIS) {
                 suspendCancellableCoroutine { done ->
-                    deps.player().strike(schedule.sound, volume) {
+                    deps.player().strike(sound, volume) {
                         if (done.isActive) done.resume(Unit)
                     }
                 }

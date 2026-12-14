@@ -46,8 +46,11 @@ object GongPresets {
                 gongAtStart = true,
                 gongBetweenSegments = true,
                 gongAtEnd = true,
-                preAlertMinutes = 0,
+                // A reminder five minutes ahead, in the singing bowl so it is never taken for
+                // the temple gong that opens the first five minutes.
+                preAlertMinutes = 5,
                 sound = GongSound.TEMPLE,
+                preAlertSound = GongSound.BOWL,
                 ringWhenSilent = true,
                 presetId = SENDING_RIGHTEOUS_THOUGHTS,
             )
