@@ -8,11 +8,17 @@ name: Build debug APK
 #      so it always matches main. Bookmark it:
 #      https://github.com/LLSForever/HaoShield/releases/tag/debug-latest
 #
-# Consistent signing (optional but recommended):
+# Consistent signing (needed for the in-app updater):
 #   Without setup, each run generates a throwaway debug key, so Android treats
-#   each build as a different app and refuses to install over the last one.
+#   each build as a different app and refuses to install over the last one,
+#   and the app's own updater can't update either.
 #   To keep one stable key, add the repository secret DEBUG_KEYSTORE_BASE64 —
 #   see the "Restore debug keystore" step below for how to produce its value.
+#
+# In-app updates: beside the APK, the release carries build-info.txt (build
+# number, commit, the APK's SHA-256 and size, and its signing certificate's
+# SHA-256). Test builds read it to see whether a newer build is out, then
+# download and check the APK before handing it to Android's installer.
 
 on:
   push:
@@ -83,6 +89,26 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk haoshield-debug.apk
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
+      # What the app's updater reads. The signer line lets a phone see before downloading
+      # that a build is signed with another key; it is left empty if apksigner can't say.
+      - name: Describe the build for the in-app updater
+        run: |
+          SIGNER=""
+          APKSIGNER="$( (ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null || true) | sort -V | tail -1)/apksigner"
+          if [ -x "$APKSIGNER" ]; then
+            SIGNER="$("$APKSIGNER" verify --print-certs haoshield-debug.apk \
+              | grep -m1 'certificate SHA-256 digest' | awk -F': ' '{print $2}' || true)"
+          fi
+          {
+            echo "versionCode=${GITHUB_RUN_NUMBER}"
+            echo "versionName=1.0.0-build.${GITHUB_RUN_NUMBER}"
+            echo "commit=$(git rev-parse --short HEAD)"
+            echo "sha256=$(sha256sum haoshield-debug.apk | cut -d' ' -f1)"
+            echo "size=$(stat -c %s haoshield-debug.apk)"
+            echo "signer=${SIGNER}"
+          } > build-info.txt
+          cat build-info.txt
+
       - name: Upload the APK as a run artifact
         uses: actions/upload-artifact@v4
         with:
@@ -108,9 +134,11 @@ jobs:
           Install on a phone: download \`haoshield-debug.apk\` below, then allow your browser to install unknown apps when prompted.
 
           Hǎo Shield still needs its accessibility service and its display-over-other-apps permission granted after install.
+
+          Already have a test build with Settings > Updates? It finds this one by itself: Home shows a quiet line, or look there. \`build-info.txt\` is what it reads.
           NOTES
           gh release delete debug-latest --yes --cleanup-tag || true
-          gh release create debug-latest haoshield-debug.apk \
+          gh release create debug-latest haoshield-debug.apk build-info.txt \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Latest debug build" \

@@ -14,7 +14,8 @@
     <!-- Two uses, both over HTTPS, and nothing about you is sent. The reader loads book pages
          from en.falundafa.org and gb.falundafa.org (see ReaderHosts). Practise plays the
          exercise music from media.falundafa.org, and any link you add yourself from where it
-         points (see PracticeLinks). Both keep a copy on the phone when asked. -->
+         points (see PracticeLinks). Both keep a copy on the phone when asked. Test builds also
+         ask GitHub for the newest test build (see TestBuildRelease). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets protected time and a practice turn on Do Not Disturb, when you choose it and have
          granted access in the system's settings. Without access the phone is left as it is. -->
@@ -27,6 +28,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Holds the CPU while a gong fades, and keeps a practice's sound going with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Test builds update themselves: the app downloads a newer build from its GitHub release and
+         hands it to Android's installer, which asks you to confirm. Android also asks you once to
+         let Hǎo Shield install apps; without that, nothing is installed. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature
         android:name="android.hardware.nfc"
@@ -189,6 +194,12 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Android's installer reports back here about an update. Only the installer, through the
+             app's own PendingIntent, can reach it. -->
+        <receiver
+            android:name=".data.update.UpdateInstallReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

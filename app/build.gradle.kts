@@ -22,6 +22,9 @@ android {
         // stay at 1 / 1.0.0.
         versionCode = ciRunNumber ?: 1
         versionName = ciRunNumber?.let { "1.0.0-build.$it" } ?: "1.0.0"
+        // Only CI's numbered builds look for newer test builds: a computer-made build is always
+        // version 1 and would see every published build as an update.
+        buildConfigField("boolean", "TEST_BUILD_UPDATES", (ciRunNumber != null).toString())
     }
 
     buildTypes {
@@ -45,6 +48,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
