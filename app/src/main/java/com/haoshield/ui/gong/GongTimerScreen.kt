@@ -31,13 +31,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -58,7 +56,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -122,22 +119,18 @@ fun GongTimerScreen(
         val width = maxWidth
         val enso = min(min(width * ENSO_WIDTH_SHARE, maxHeight * ENSO_HEIGHT_SHARE), ENSO_MAX)
 
-        // The bell, laid across the whole top of the screen at the whisper register. Scaled up
-        // so the beam runs off both edges: the screen hangs from it rather than framing it.
+        // The bell hangs on one cord that comes down from the top edge of the screen, drawn in a
+        // few light lines like the tree line on Home: it sets the page without competing with
+        // the ensō beneath it, which is the thing you touch.
         Image(
-            painter = painterResource(R.drawable.ill_overlay_bell),
+            painter = painterResource(R.drawable.line_gong_bell),
             contentDescription = null,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .offset(y = -width * BELL_LIFT)
-                .graphicsLayer {
-                    scaleX = BELL_SCALE
-                    scaleY = BELL_SCALE
-                },
-            contentScale = ContentScale.Crop,
-            colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
+                .width(width * BELL_WIDTH_SHARE),
+            contentScale = ContentScale.FillWidth,
+            alignment = Alignment.TopCenter,
+            colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
         )
 
         Column(
@@ -567,9 +560,9 @@ private fun spoken(remaining: Duration): String {
 private val ENSO_MAX = 300.dp
 private const val ENSO_WIDTH_SHARE = 0.66f
 private const val ENSO_HEIGHT_SHARE = 0.34f
-private const val BELL_SCALE = 1.3f
-private const val BELL_LIFT = 0.04f
-private const val BELL_CLEARANCE = 0.62f
+/** The bell's width as a share of the screen's; its mouth then sits about half a width down. */
+private const val BELL_WIDTH_SHARE = 0.3f
+private const val BELL_CLEARANCE = 0.44f
 private const val BREATH_LOW = 0.72f
 private const val DISABLED_ALPHA = 0.35f
 private const val SCRIM_ALPHA = 0.88f

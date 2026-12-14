@@ -28,6 +28,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.domain.reader.ReaderEdition
+import com.haoshield.R
+import com.haoshield.ui.art.ChapterHead
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoTextLink
 import com.haoshield.ui.theme.HaoTheme
@@ -62,11 +64,10 @@ fun ReaderLibraryScreen(
             }
         }
 
-        Text(
-            text = "Read",
-            modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.sm),
-            style = HaoTheme.type.display,
-            color = HaoTheme.colors.ink,
+        ChapterHead(
+            title = "Read",
+            motif = R.drawable.line_branch_plum,
+            modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
         )
         Text(
             text = "Each book opens where you left off.",

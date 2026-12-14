@@ -23,6 +23,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.domain.practice.PracticeRoutine
 import com.haoshield.domain.practice.describeLength
+import com.haoshield.R
+import com.haoshield.ui.art.ChapterHead
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoSectionLabel
@@ -60,11 +62,10 @@ fun PracticeListScreen(
     ) {
         HaoBackLink(onClick = onNavigateBack)
 
-        Text(
-            text = "Practise",
-            modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.sm),
-            style = HaoTheme.type.display,
-            color = HaoTheme.colors.ink,
+        ChapterHead(
+            title = "Practise",
+            motif = R.drawable.line_branch_pine,
+            modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
         )
         Text(
             text = "A practice plays here, step by step, under protected time with the phone " +
