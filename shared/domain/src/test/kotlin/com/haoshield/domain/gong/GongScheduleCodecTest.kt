@@ -56,4 +56,30 @@ class GongScheduleCodecTest {
         assertEquals(GongTime("t", 23, 59), decoded.times.single())
         assertEquals(listOf(1, GongSchedule.MAX_SEGMENT_MINUTES), decoded.segments.map { it.minutes })
     }
+
+    @Test
+    fun `the reminder keeps its own sound`() {
+        val bell = daily.copy(preAlertSound = GongSound.HAND)
+        val decoded = GongScheduleCodec.decode(GongScheduleCodec.encode(listOf(bell))).single()
+        assertEquals(GongSound.HAND, decoded.preAlertSound)
+    }
+
+    @Test
+    fun `the righteous thoughts preset brings a five minute reminder in the bowl`() {
+        assertEquals(5, srt.preAlertMinutes)
+        assertEquals(GongSound.BOWL, srt.preAlertSound)
+    }
+
+    @Test
+    fun `a righteous thoughts record saved before the reminder gains it once`() {
+        val old = srt.copy(preAlertMinutes = 0)
+        val oldRecord = GongScheduleCodec.encode(listOf(old)).substringBeforeLast('\u001F')
+        val decoded = GongScheduleCodec.decode(oldRecord).single()
+        assertEquals(5, decoded.preAlertMinutes)
+        assertEquals(GongSound.BOWL, decoded.preAlertSound)
+
+        // Once saved in the new shape, turning the reminder off stays off.
+        val off = GongScheduleCodec.decode(GongScheduleCodec.encode(listOf(decoded.copy(preAlertMinutes = 0)))).single()
+        assertEquals(0, off.preAlertMinutes)
+    }
 }

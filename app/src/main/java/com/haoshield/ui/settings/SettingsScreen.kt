@@ -59,7 +59,6 @@ fun SettingsScreen(
     onNavigateToPermissions: () -> Unit,
     onNavigateToIntro: () -> Unit,
     onNavigateToBlockedApps: () -> Unit,
-    onNavigateToGong: () -> Unit,
     onNavigateToWebsites: () -> Unit,
     onLeaveWithoutShield: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -226,12 +225,9 @@ fun SettingsScreen(
         // --- HOME SCREEN ---
         HomeScreenSettingsSection()
 
-        // --- GONG ---
+        // --- WEBSITES ---
         HaoSectionLabel("WEBSITES", topDivider = true)
         LinkRow(title = "Websites in browsers", onClick = onNavigateToWebsites)
-
-        HaoSectionLabel("GONG", topDivider = true)
-        LinkRow(title = "Gong timer", onClick = onNavigateToGong)
 
         // --- APPEARANCE ---
         HaoSectionLabel("APPEARANCE", topDivider = true)

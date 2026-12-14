@@ -6,7 +6,8 @@ Settings → Gong timer keeps a gong at the times a practice is kept, like an al
 
 A schedule is a few daily times, the days it sounds, which clock it reads, and what follows each
 time: nothing (a single strike), or a run of timed parts with a gong at the start, at each change
-and at the end. A softer gong can sound a few minutes beforehand.
+and at the end. A reminder can come a few minutes beforehand: a notice and a softer strike in
+its own sound (the singing bowl unless you choose another), so it is never taken for the first gong.
 
 A schedule reads its times on one of two clocks:
 
@@ -16,7 +17,7 @@ A schedule reads its times on one of two clocks:
   uses this.
 
 The app ships one preset, *Sending righteous thoughts*: 5:55, 11:55, 17:55 and 23:55 Beijing time,
-fifteen minutes in three five-minute parts. In Brisbane those read 7:55, 1:55 pm, 7:55 pm and
+fifteen minutes in three five-minute parts, with a reminder five minutes before in the singing bowl. In Brisbane those read 7:55, 1:55 pm, 7:55 pm and
 1:55 am. It is added switched off, and like any schedule it can be changed, copied by adding it
 again, or deleted. No practice text is included; the parts are labelled by number and can be
 renamed.

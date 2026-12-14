@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -280,7 +281,7 @@ private fun PlayEnso(
             )
             Text(
                 text = countdown(progress.partRemaining),
-                style = HaoTheme.type.clock,
+                style = HaoTheme.type.clock.copy(fontSize = INNER_CLOCK, lineHeight = INNER_CLOCK * 1.2f),
                 color = ink,
             )
         }
@@ -557,9 +558,13 @@ private fun spoken(remaining: Duration): String {
     return if (minutes == 1L) "1 minute" else "$minutes minutes"
 }
 
-private val ENSO_MAX = 300.dp
-private const val ENSO_WIDTH_SHARE = 0.66f
-private const val ENSO_HEIGHT_SHARE = 0.34f
+// Kept small: the ensō is a quiet play button and clock, not the subject of the page.
+private val ENSO_MAX = 168.dp
+
+/** The countdown inside the smaller ensō, sized so four digits sit clear of the brush. */
+private val INNER_CLOCK = 28.sp
+private const val ENSO_WIDTH_SHARE = 0.42f
+private const val ENSO_HEIGHT_SHARE = 0.22f
 /** The bell's width as a share of the screen's; its mouth then sits about half a width down. */
 private const val BELL_WIDTH_SHARE = 0.3f
 private const val BELL_CLEARANCE = 0.44f

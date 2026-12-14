@@ -288,7 +288,7 @@ private fun EditorContent(schedule: GongSchedule, viewModel: GongEditorViewModel
     }
 
     Text(
-        text = "A softer gong beforehand",
+        text = "A reminder beforehand",
         style = HaoTheme.type.body,
         color = HaoTheme.colors.ink,
         modifier = Modifier.padding(top = HaoTheme.spacing.md),
@@ -297,7 +297,7 @@ private fun EditorContent(schedule: GongSchedule, viewModel: GongEditorViewModel
         text = if (schedule.preAlertMinutes == 0) {
             "None"
         } else {
-            "${GongDescriptions.minutes(schedule.preAlertMinutes)} before"
+            "A notice and a softer sound, ${GongDescriptions.minutes(schedule.preAlertMinutes)} before"
         },
         style = HaoTheme.type.caption,
         color = HaoTheme.colors.inkSoft,
@@ -312,9 +312,34 @@ private fun EditorContent(schedule: GongSchedule, viewModel: GongEditorViewModel
                 selected = schedule.preAlertMinutes == minutes,
                 onClick = { viewModel.onPreAlert(minutes) },
                 contentDescription = if (minutes == 0) {
-                    "No gong beforehand"
+                    "No reminder beforehand"
                 } else {
                     "${GongDescriptions.minutes(minutes)} before"
+                },
+            )
+        }
+    }
+
+    // The reminder's own sound, so it is never taken for the sitting's first gong.
+    if (schedule.preAlertMinutes > 0) {
+        Text(
+            text = "Reminder sound",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier.padding(top = HaoTheme.spacing.sm),
+        )
+        GongSound.entries.forEach { sound ->
+            GongChoiceRow(
+                title = sound.displayName,
+                description = null,
+                selected = schedule.preAlertSound == sound,
+                onClick = { viewModel.onPreAlertSound(sound) },
+                trailing = {
+                    GongSmallLink(
+                        text = "Listen",
+                        onClick = { viewModel.onListen(sound) },
+                        contentDescription = "Listen to ${sound.displayName} as the reminder",
+                    )
                 },
             )
         }

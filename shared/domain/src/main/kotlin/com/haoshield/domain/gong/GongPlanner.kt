@@ -8,7 +8,7 @@ import java.time.ZonedDateTime
 
 /** Why a gong sounds at a given moment. */
 enum class GongRingKind {
-    /** The softer strike a few minutes before a sitting. */
+    /** The reminder a few minutes before a sitting, in its own softer sound. */
     PRE_ALERT,
 
     /** The first strike of a sitting, or a schedule's lone strike. */

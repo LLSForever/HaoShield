@@ -9,8 +9,8 @@ import java.time.DayOfWeek
  * dependencies to spare, the shape is small, and [GongSchedule.sanitised] already keeps control
  * characters out of names and labels, so a separator can never appear inside a field.
  *
- * Decoding forgives: an unknown sound becomes the temple gong, a damaged record is dropped and the
- * rest survive. Losing one schedule is better than losing them all to one bad byte.
+ * Decoding forgives: an unknown sound becomes the temple gong (for the reminder, the bowl), a
+ * damaged record is dropped and the rest survive. Losing one schedule is better than losing them all to one bad byte.
  */
 object GongScheduleCodec {
 
@@ -60,6 +60,7 @@ object GongScheduleCodec {
         s.volume.toString(),
         s.ringWhenSilent.flag(),
         s.presetId.orEmpty(),
+        s.preAlertSound.name,
     ).joinToString(FIELD.toString())
 
     private fun decodeOne(record: String): GongSchedule? {
@@ -107,7 +108,18 @@ object GongScheduleCodec {
             volume = f[12].toFloatOrNull() ?: GongSchedule.DEFAULT_VOLUME,
             ringWhenSilent = f[13].isOn(),
             presetId = f[14].ifEmpty { null },
-        ).sanitised()
+            preAlertSound = GongSound.entries.firstOrNull { it.name == f.getOrNull(15) } ?: GongSound.BOWL,
+        ).let { schedule ->
+            // Records from before the reminder had its own sound: the sending-righteous-thoughts
+            // preset was seeded with no reminder, and now carries one five minutes ahead. Applied
+            // once, as the record is next saved with the new field.
+            val fromBefore = f.size < 16
+            if (fromBefore && schedule.presetId == GongPresets.SENDING_RIGHTEOUS_THOUGHTS && schedule.preAlertMinutes == 0) {
+                schedule.copy(preAlertMinutes = 5)
+            } else {
+                schedule
+            }
+        }.sanitised()
     }
 
     private fun Boolean.flag(): String = if (this) "1" else "0"

@@ -156,6 +156,8 @@ class GongEditorViewModel @Inject constructor(
     fun onGongAtEnd(on: Boolean) = update { it.copy(gongAtEnd = on) }
     fun onPreAlert(minutes: Int) = update { it.copy(preAlertMinutes = minutes) }
 
+    fun onPreAlertSound(sound: GongSound) = update { it.copy(preAlertSound = sound) }
+
     // --- Sound ---
 
     fun onSound(sound: GongSound) = update { it.copy(sound = sound) }

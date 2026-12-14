@@ -29,9 +29,11 @@ data class GongSchedule(
     val gongAtStart: Boolean = true,
     val gongBetweenSegments: Boolean = true,
     val gongAtEnd: Boolean = true,
-    /** A softer strike this many minutes before each time. Zero for none. */
+    /** A reminder this many minutes before each time: a notice and a softer strike. Zero for none. */
     val preAlertMinutes: Int = 0,
     val sound: GongSound = GongSound.TEMPLE,
+    /** The reminder's own sound, so it can't be mistaken for the sitting's first gong. */
+    val preAlertSound: GongSound = GongSound.BOWL,
     /** 0..1, relative to the phone's alarm volume. */
     val volume: Float = DEFAULT_VOLUME,
     /**
