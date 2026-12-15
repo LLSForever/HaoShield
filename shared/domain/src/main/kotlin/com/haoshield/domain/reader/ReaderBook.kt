@@ -8,11 +8,27 @@ package com.haoshield.domain.reader
  * its materials, so the reader fetches each page from falundafa.org on the phone, the way a
  * browser would, and keeps a private copy there. Nothing in this repository is book text.
  */
-enum class ReaderLanguage {
-    ENGLISH,
+enum class ReaderLanguage(
+    /** The language's name in its own words, as someone who reads it would look for it. */
+    val nativeName: String,
+    /** Its name in English, said beside the native name where the two differ. */
+    val englishName: String,
+    /** The language codes a phone's own language setting uses for it, e.g. `zh` in `zh-CN`. */
+    private val phoneLanguageCodes: Set<String>,
+) {
+    ENGLISH(nativeName = "English", englishName = "English", phoneLanguageCodes = setOf("en")),
 
     /** Simplified Chinese, from gb.falundafa.org. Never converted from or to Traditional. */
-    CHINESE_SIMPLIFIED,
+    CHINESE_SIMPLIFIED(
+        nativeName = "简体中文",
+        englishName = "Chinese, Simplified",
+        phoneLanguageCodes = setOf("zh"),
+    ),
+    ;
+
+    /** Whether a phone set to [languageTag] (`en-AU`, `zh-Hans-CN`, `zh_TW`) reads this language. */
+    fun isSpokenBy(languageTag: String): Boolean =
+        languageTag.substringBefore('-').substringBefore('_').lowercase() in phoneLanguageCodes
 }
 
 data class ReaderChapter(
@@ -70,4 +86,13 @@ object ReaderLibrary {
 
     /** The edition a reader opens with when it's given none. */
     val default: ReaderEdition get() = editions.first()
+
+    /** Every language the shelf has books in, in the order the shelf first meets them. */
+    val languages: List<ReaderLanguage> = editions.map { it.language }.distinct()
+
+    fun editionsIn(language: ReaderLanguage): List<ReaderEdition> =
+        editions.filter { it.language == language }
+
+    /** The first book in [language], or the shelf's first book if it has none in it. */
+    fun defaultFor(language: ReaderLanguage): ReaderEdition = editionsIn(language).firstOrNull() ?: default
 }

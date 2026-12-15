@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.haoshield.data.reader.OfflineState
 import com.haoshield.data.reader.ReaderRepository
 import com.haoshield.domain.reader.ReaderEdition
+import com.haoshield.domain.reader.ReaderLanguage
 import com.haoshield.domain.reader.ReaderLibrary
 import com.haoshield.domain.reader.ReadingPlace
+import com.haoshield.domain.reader.ReadingLanguageStore
 import com.haoshield.domain.reader.ReadingPlaceStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -27,10 +29,21 @@ data class EditionRow(
     val offline: OfflineState?,
 )
 
+/**
+ * The shelf as it reads for you: the books in your language first, then the rest, grouped by
+ * language, under "Other languages".
+ */
+data class Shelf(
+    val language: ReaderLanguage?,
+    val yours: List<EditionRow>,
+    val others: List<Pair<ReaderLanguage, List<EditionRow>>>,
+)
+
 @HiltViewModel
 class ReaderLibraryViewModel @Inject constructor(
     private val repository: ReaderRepository,
     placeStore: ReadingPlaceStore,
+    languageStore: ReadingLanguageStore,
     private val sessionSound: SessionSound,
 ) : ViewModel() {
 
@@ -47,17 +60,28 @@ class ReaderLibraryViewModel @Inject constructor(
         }
     }
 
-    /** One row per edition on the shelf, each with your place in it. */
-    val rows: StateFlow<List<EditionRow>> = combine(
+    /** One row per edition on the shelf, each with your place in it, split by your language. */
+    val shelf: StateFlow<Shelf> = combine(
         combine(ReaderLibrary.editions.map { placeStore.observePlace(it.id) }) { it.toList() },
         repository.offlineStates(),
-    ) { places, offline ->
-        ReaderLibrary.editions.mapIndexed { i, edition -> row(edition, places[i], offline) }
+        languageStore.observeLanguage(),
+    ) { places, offline, language ->
+        shelfOf(language, ReaderLibrary.editions.mapIndexed { i, edition -> row(edition, places[i], offline) })
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ReaderLibrary.editions.map { EditionRow(it, null, 0f, null) },
+        // Until the saved language is read, show nothing rather than a shelf that then reorders.
+        initialValue = Shelf(language = null, yours = emptyList(), others = emptyList()),
     )
+
+    private fun shelfOf(language: ReaderLanguage, rows: List<EditionRow>): Shelf {
+        val (yours, others) = rows.partition { it.edition.language == language }
+        return Shelf(
+            language = language,
+            yours = yours,
+            others = others.groupBy { it.edition.language }.toList(),
+        )
+    }
 
     fun keepOffline(edition: ReaderEdition) = repository.startKeepingOffline(edition)
 

@@ -46,6 +46,7 @@ import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
+import com.haoshield.ui.language.LanguageSettingsSection
 import com.haoshield.ui.launcher.HomeScreenSettingsSection
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoMotion
@@ -228,6 +229,9 @@ fun SettingsScreen(
         // --- WEBSITES ---
         HaoSectionLabel("WEBSITES", topDivider = true)
         LinkRow(title = "Websites in browsers", onClick = onNavigateToWebsites)
+
+        // --- LANGUAGE ---
+        LanguageSettingsSection()
 
         // --- APPEARANCE ---
         HaoSectionLabel("APPEARANCE", topDivider = true)

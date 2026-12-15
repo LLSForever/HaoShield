@@ -2,6 +2,7 @@ package com.haoshield.di
 
 import com.haoshield.data.local.ReaderPreferencesDataStore
 import com.haoshield.domain.reader.ReaderSettingsStore
+import com.haoshield.domain.reader.ReadingLanguageStore
 import com.haoshield.domain.reader.ReadingPlaceStore
 import dagger.Binds
 import dagger.Module
@@ -19,4 +20,8 @@ abstract class ReaderModule {
     @Binds
     @Singleton
     abstract fun bindReadingPlaceStore(impl: ReaderPreferencesDataStore): ReadingPlaceStore
+
+    @Binds
+    @Singleton
+    abstract fun bindReadingLanguageStore(impl: ReaderPreferencesDataStore): ReadingLanguageStore
 }
