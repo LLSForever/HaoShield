@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -69,6 +70,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.domain.reader.ReaderBlock
+import com.haoshield.domain.reader.ReaderLanguage
 import com.haoshield.domain.reader.ReaderSettings
 import com.haoshield.domain.reader.sections
 import com.haoshield.ui.components.HaoBackLink
@@ -136,6 +138,7 @@ fun ReaderScreen(
                     settings = settings,
                     listState = listState,
                     nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
+                    language = state.edition.language,
                     markedBlockIndex = state.markedBlockIndex,
                     onNextChapter = viewModel::openNextChapter,
                     onOpenContents = viewModel::showContents,
@@ -215,6 +218,7 @@ private fun ChapterText(
     settings: ReaderSettings,
     listState: LazyListState,
     nextChapterTitle: String?,
+    language: ReaderLanguage,
     markedBlockIndex: Int?,
     onNextChapter: () -> Unit,
     onOpenContents: () -> Unit,
@@ -237,7 +241,8 @@ private fun ChapterText(
             start = margin,
             end = margin,
             top = top + HaoTheme.spacing.xl,
-            bottom = bottom + HaoTheme.spacing.xxl,
+            // The turned page runs to the foot of the screen; without one, the page ends in air.
+            bottom = if (nextChapterTitle != null) 0.dp else bottom + HaoTheme.spacing.xxl,
         ),
     ) {
         // The contents sit at the head of every chapter, where a reader looks for them.
@@ -278,23 +283,35 @@ private fun ChapterText(
         }
         item(key = "end") {
             Column(modifier = Modifier.fillMaxWidth().padding(top = HaoTheme.spacing.xxl)) {
-                if (nextChapterTitle != null) {
-                    HaoTextLink(
-                        text = "Next · $nextChapterTitle",
-                        onClick = onNextChapter,
-                        style = HaoTheme.type.body,
-                        color = HaoTheme.colors.ink,
-                    )
-                }
                 HaoTextLink(
                     text = "Contents",
                     onClick = onOpenContents,
                     style = HaoTheme.type.caption,
                     color = HaoTheme.colors.inkSoft,
                 )
+                if (nextChapterTitle != null) {
+                    PageTurn(
+                        nextTitle = nextChapterTitle,
+                        language = language,
+                        titleStyle = styles.chapterTitle,
+                        textStart = 0.dp,
+                        onTurn = onNextChapter,
+                        modifier = Modifier
+                            .padding(top = HaoTheme.spacing.lg)
+                            .bleedRight(margin),
+                    )
+                }
             }
         }
     }
+}
+
+/** Widens an item past the page's right margin, so a drawing can run off the screen's edge. */
+private fun Modifier.bleedRight(margin: Dp): Modifier = layout { measurable, constraints ->
+    val extra = margin.roundToPx()
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }
 
 /** Moves the list to a saved place, then into the paragraph by the saved fraction. */
