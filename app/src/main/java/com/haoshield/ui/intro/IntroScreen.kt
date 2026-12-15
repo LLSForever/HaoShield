@@ -29,10 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.haoshield.domain.reader.ReaderLanguage
 import com.haoshield.R
 import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoTextLink
 import com.haoshield.ui.components.haoSealed
+import com.haoshield.ui.language.LanguageChoice
+import com.haoshield.ui.language.ReadingLanguageViewModel
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
 import kotlinx.coroutines.launch
@@ -42,13 +46,19 @@ import com.haoshield.ui.art.FullBleedArt
 fun IntroScreen(
     onFinished: () -> Unit,
     viewModel: IntroViewModel = hiltViewModel(),
+    languageViewModel: ReadingLanguageViewModel = hiltViewModel(),
 ) {
     val pages = IntroPages
-    val pagerState = rememberPagerState(pageCount = { pages.size })
+    // The written pages, then one more that asks which language you read in.
+    val pageCount = pages.size + 1
+    val pagerState = rememberPagerState(pageCount = { pageCount })
     val scope = rememberCoroutineScope()
-    val isLastPage = pagerState.currentPage == pages.lastIndex
+    val isLastPage = pagerState.currentPage == pageCount - 1
+    val language by languageViewModel.language.collectAsStateWithLifecycle()
 
     fun finish() {
+        // Skipping keeps the guess shown on the last page, written down so the shelf stays put.
+        language?.let(languageViewModel::select)
         viewModel.onComplete()
         onFinished()
     }
@@ -80,11 +90,16 @@ fun IntroScreen(
             modifier = Modifier.weight(1f),
             beyondViewportPageCount = 1,
         ) { pageIndex ->
-            IntroPageContent(page = pages[pageIndex], artRes = IntroArt.getOrNull(pageIndex))
+            val page = pages.getOrNull(pageIndex)
+            if (page != null) {
+                IntroPageContent(page = page, artRes = IntroArt.getOrNull(pageIndex))
+            } else {
+                LanguagePageContent(selected = language, onSelect = languageViewModel::select)
+            }
         }
 
         PageDots(
-            count = pages.size,
+            count = pageCount,
             selected = pagerState.currentPage,
             modifier = Modifier
                 .fillMaxWidth()
@@ -184,6 +199,43 @@ private fun IntroPageContent(page: IntroPage, artRes: Int?) {
             }
         }
 
+        Spacer(modifier = Modifier.height(HaoTheme.spacing.md))
+    }
+}
+
+/**
+ * The introduction's last page: which language you read in. Its books come first on the Read
+ * shelf; the rest stay a tap away. Set like the pages before it, so it reads as part of the book.
+ */
+@Composable
+private fun LanguagePageContent(selected: ReaderLanguage?, onSelect: (ReaderLanguage) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = HaoTheme.spacing.screenH),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text = "Your Language", style = HaoTheme.type.display, color = HaoTheme.colors.ink)
+        Text(
+            text = "Which language do you read in? Its books come first when you open Read.",
+            modifier = Modifier.padding(top = HaoTheme.spacing.md),
+            style = HaoTheme.type.body,
+            color = HaoTheme.colors.inkSoft,
+        )
+        LanguageChoice(
+            selected = selected,
+            onSelect = onSelect,
+            modifier = Modifier.padding(top = HaoTheme.spacing.lg),
+        )
+        Text(
+            text = "The books in other languages stay on the shelf, and you can change this in " +
+                "Settings.",
+            modifier = Modifier.padding(top = HaoTheme.spacing.lg),
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkFaint,
+        )
         Spacer(modifier = Modifier.height(HaoTheme.spacing.md))
     }
 }

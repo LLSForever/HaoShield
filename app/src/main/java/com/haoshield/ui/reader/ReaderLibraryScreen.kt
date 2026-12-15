@@ -19,6 +19,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +45,9 @@ fun ReaderLibraryScreen(
     onOpenContents: (ReaderEdition) -> Unit,
     viewModel: ReaderLibraryViewModel = hiltViewModel(),
 ) {
-    val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val shelf by viewModel.shelf.collectAsStateWithLifecycle()
+    // Other languages start closed each time Read opens; that's the point of choosing one.
+    var othersOpen by rememberSaveable { mutableStateOf(false) }
     val soundPlaying by viewModel.soundPlaying.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.syncSound()
@@ -76,17 +81,27 @@ fun ReaderLibraryScreen(
             color = HaoTheme.colors.inkSoft,
         )
 
-        rows.forEach { row ->
-            EditionEntry(
-                row = row,
-                onOpen = { onOpenEdition(row.edition) },
-                onContents = { onOpenContents(row.edition) },
-                onKeepOffline = { viewModel.keepOffline(row.edition) },
+        EditionEntries(shelf.yours, onOpenEdition, onOpenContents, viewModel::keepOffline)
+
+        // The books in other languages, a tap away. Your language is set in Settings.
+        if (shelf.others.isNotEmpty()) {
+            HaoTextLink(
+                text = if (othersOpen) "Hide other languages" else "Other languages",
+                onClick = { othersOpen = !othersOpen },
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.ink,
             )
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = HaoTheme.spacing.lg),
-                color = HaoTheme.colors.stone,
-            )
+            if (othersOpen) {
+                shelf.others.forEach { (language, rows) ->
+                    Text(
+                        text = language.nativeName,
+                        modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.md),
+                        style = HaoTheme.type.caption,
+                        color = HaoTheme.colors.inkSoft,
+                    )
+                    EditionEntries(rows, onOpenEdition, onOpenContents, viewModel::keepOffline)
+                }
+            }
         }
 
         // Plainly said, because the app otherwise never touches the network.
@@ -96,6 +111,27 @@ fun ReaderLibraryScreen(
             modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.lg),
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkFaint,
+        )
+    }
+}
+
+@Composable
+private fun EditionEntries(
+    rows: List<EditionRow>,
+    onOpenEdition: (ReaderEdition) -> Unit,
+    onOpenContents: (ReaderEdition) -> Unit,
+    onKeepOffline: (ReaderEdition) -> Unit,
+) {
+    rows.forEach { row ->
+        EditionEntry(
+            row = row,
+            onOpen = { onOpenEdition(row.edition) },
+            onContents = { onOpenContents(row.edition) },
+            onKeepOffline = { onKeepOffline(row.edition) },
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = HaoTheme.spacing.lg),
+            color = HaoTheme.colors.stone,
         )
     }
 }
