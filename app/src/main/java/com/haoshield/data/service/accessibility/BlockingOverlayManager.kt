@@ -3,6 +3,7 @@ package com.haoshield.data.service.accessibility
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -54,11 +55,26 @@ class BlockingOverlayManager @Inject constructor(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             // Focusable (no FLAG_NOT_FOCUSABLE) so the buttons are tappable and the back key can't
-            // slip past the boundary into the resting app.
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            // slip past the boundary into the resting app. NO_LIMITS lets the paper run under the
+            // status and navigation bars on older Android, where the bars would otherwise frame a
+            // strip of the resting page.
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.CENTER
+            // From Android 11 an overlay window is fitted inside the system bars by default, which
+            // left the page showing under the gesture bar. Cover edge to edge, cutout included;
+            // the boundary's content is centred, so it stays clear of the bars on its own.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                fitInsetsSides = 0
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
     }
 
