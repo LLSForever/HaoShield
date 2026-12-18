@@ -13,7 +13,6 @@ import com.haoshield.domain.service.ShieldTokenStore
 import com.haoshield.domain.usecase.EndSessionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlin.random.Random
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -40,19 +39,7 @@ class ProtectedScreenViewModel @Inject constructor(
     private val _events = Channel<ProtectedScreenEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    private var quoteRotationJob: Job? = null
     private var countdownJob: Job? = null
-    private var lastQuote: String? = null
-
-    // Session defaults, read once when the screen opens.
-    private var quotesEnabled: Boolean = true
-
-    // Once the person sets or waves away the intention prompt, it doesn't return for this session.
-    private var intentionPromptDismissed: Boolean = false
-
-    // Latched true once the prompt first becomes eligible, so crossing the time window while the
-    // person is mid-thought doesn't yank the field away — only dismissing or setting it hides it.
-    private var intentionPromptActivated: Boolean = false
 
     init {
         applySessionDefaults()
@@ -62,7 +49,6 @@ class ProtectedScreenViewModel @Inject constructor(
 
     private fun applySessionDefaults() {
         viewModelScope.launch {
-            quotesEnabled = settingsRepository.observeQuotesEnabled().first()
             // Start ambient sound automatically if the user has it on by default, but only once a
             // session: this screen is rebuilt when a blocked app sends you back, and a sound you
             // paused should stay paused.
@@ -89,16 +75,13 @@ class ProtectedScreenViewModel @Inject constructor(
         _uiState.update { it.copy(intentionDraft = text) }
     }
 
+    /** Sets the intention. Blank words set nothing, and the swipe stays open for later. */
     fun onSubmitIntention() {
-        intentionPromptDismissed = true
         val draft = _uiState.value.intentionDraft.trim()
-        if (draft.isBlank()) {
-            _uiState.update { it.copy(showIntentionPrompt = false) }
-            return
-        }
+        if (draft.isBlank()) return
         viewModelScope.launch {
             sessionManager.setSessionIntention(draft)
-            _uiState.update { it.copy(showIntentionPrompt = false) }
+            _uiState.update { it.copy(canSetIntention = false) }
             // Time set aside for reading or Fa study opens the books straight away.
             if (ReadingIntention.matches(draft)) _events.send(ProtectedScreenEvent.OpenReader)
         }
@@ -107,11 +90,6 @@ class ProtectedScreenViewModel @Inject constructor(
     /** The sound may have been paused or played from the reader; show it as it is. */
     fun onResume() {
         _uiState.update { it.copy(isAmbientMusicPlaying = ambientMusicPlayer.isPlaying()) }
-    }
-
-    fun onDismissIntentionPrompt() {
-        intentionPromptDismissed = true
-        _uiState.update { it.copy(showIntentionPrompt = false) }
     }
 
     fun onEndSessionClick() {
@@ -242,7 +220,6 @@ class ProtectedScreenViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.observeSessionState().collect { sessionState ->
                 if (sessionState == null) {
-                    stopQuoteRotation()
                     stopAmbientMusic()
                     // A normal end leaves a reflection summary; an emergency exit doesn't.
                     val event = if (sessionManager.getLastEndedSession() != null) {
@@ -255,14 +232,6 @@ class ProtectedScreenViewModel @Inject constructor(
                 }
 
                 val intention = sessionState.session.intention
-                // The prompt is *offered* only early, but once offered it stays until the person
-                // sets or dismisses it — the window opens it, it doesn't slam it shut.
-                if (intention == null &&
-                    !intentionPromptDismissed &&
-                    sessionState.elapsedMillis < INTENTION_PROMPT_WINDOW_MS
-                ) {
-                    intentionPromptActivated = true
-                }
                 _uiState.update {
                     it.copy(
                         formattedElapsedTime = ProtectedTimeFormatter.format(sessionState.elapsedMillis),
@@ -270,38 +239,13 @@ class ProtectedScreenViewModel @Inject constructor(
                         isSessionActive = true,
                         isEndingSession = false,
                         intention = intention,
-                        showIntentionPrompt = intentionPromptActivated &&
-                            intention == null &&
-                            !intentionPromptDismissed,
+                        // Nothing asks: the field waits behind a swipe up for as long as no
+                        // intention is set. The time is the person's own.
+                        canSetIntention = intention == null,
                     )
                 }
-                startQuoteRotation()
             }
         }
-    }
-
-    private fun startQuoteRotation() {
-        if (!quotesEnabled) return
-        if (quoteRotationJob?.isActive == true) return
-
-        quoteRotationJob = viewModelScope.launch {
-            delay(INITIAL_QUOTE_DELAY_MS)
-            while (true) {
-                if (!_uiState.value.isSessionActive) break
-
-                val quote = pickNextQuote()
-                _uiState.update { it.copy(currentQuote = quote, quoteVisible = true) }
-                delay(randomQuoteVisibleDuration())
-                _uiState.update { it.copy(quoteVisible = false) }
-                delay(QUOTE_INTERVAL_MS)
-            }
-        }
-    }
-
-    private fun stopQuoteRotation() {
-        quoteRotationJob?.cancel()
-        quoteRotationJob = null
-        _uiState.update { it.copy(quoteVisible = false, currentQuote = null) }
     }
 
     private fun stopAmbientMusic() {
@@ -309,25 +253,10 @@ class ProtectedScreenViewModel @Inject constructor(
         _uiState.update { it.copy(isAmbientMusicPlaying = false) }
     }
 
-    private fun pickNextQuote(): String {
-        val candidates = ProtectedQuotes.filterNot { it == lastQuote }
-        val quote = candidates.random()
-        lastQuote = quote
-        return quote
-    }
-
-    private fun randomQuoteVisibleDuration(): Long =
-        Random.nextLong(QUOTE_VISIBLE_MIN_MS, QUOTE_VISIBLE_MAX_MS + 1)
-
     private companion object {
-        const val INITIAL_QUOTE_DELAY_MS = 30_000L
-        const val QUOTE_VISIBLE_MIN_MS = 20_000L
-        const val QUOTE_VISIBLE_MAX_MS = 30_000L
-        const val QUOTE_INTERVAL_MS = 50_000L
         const val EMERGENCY_COUNTDOWN_SECONDS = 60
         const val EMERGENCY_NOTE_MAX_LENGTH = 240
         const val INTENTION_MAX_LENGTH = 120
-        const val INTENTION_PROMPT_WINDOW_MS = 120_000L
     }
 }
 
