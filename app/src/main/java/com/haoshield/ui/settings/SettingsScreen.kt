@@ -184,12 +184,6 @@ fun SettingsScreen(
                 onClick = { context.startActivity(viewModel.doNotDisturbAccessIntent()) },
             )
         }
-        ToggleRow(
-            title = "Contemplative quotes",
-            description = "Occasional words to return to",
-            checked = uiState.quotes,
-            onCheckedChange = viewModel::onToggleQuotes,
-        )
 
         // --- ACCESSIBILITY BUTTON ---
         HaoSectionLabel("ACCESSIBILITY BUTTON", topDivider = true)

@@ -36,7 +36,6 @@ data class SettingsUiState(
     val hasQrToken: Boolean = false,
     val blockedGroups: List<BlockedGroupSummary> = emptyList(),
     val ambientSound: Boolean = true,
-    val quotes: Boolean = true,
     val strictBlocking: Boolean = false,
     val rootAvailable: Boolean = false,
     val theme: ThemePreference = ThemePreference.SYSTEM,
@@ -55,7 +54,6 @@ data class DoNotDisturbSetting(
 
 private data class SessionToggles(
     val ambient: Boolean,
-    val quotes: Boolean,
     val strict: Boolean,
     val theme: ThemePreference,
     val accessibilityButton: AccessibilityButtonAction,
@@ -91,12 +89,11 @@ class SettingsViewModel @Inject constructor(
 
     private val sessionToggles = combine(
         settingsRepository.observeAmbientSoundEnabled(),
-        settingsRepository.observeQuotesEnabled(),
         settingsRepository.observeStrictBlockingEnabled(),
         settingsRepository.observeThemePreference(),
         androidSettings.observeAccessibilityButtonAction(),
-    ) { ambient, quotes, strict, theme, button ->
-        SessionToggles(ambient, quotes, strict, theme, button)
+    ) { ambient, strict, theme, button ->
+        SessionToggles(ambient, strict, theme, button)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -113,7 +110,6 @@ class SettingsViewModel @Inject constructor(
             hasQrToken = tokens.any { it.kind == ShieldTokenKind.QR },
             blockedGroups = groups.map { BlockedGroupSummary(it.displayName, it.packageNames.size) },
             ambientSound = toggles.ambient,
-            quotes = toggles.quotes,
             strictBlocking = toggles.strict,
             rootAvailable = rootAvailable,
             theme = toggles.theme,
@@ -149,10 +145,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun doNotDisturbAccessIntent() = doNotDisturb.accessSettingsIntent()
-
-    fun onToggleQuotes(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setQuotesEnabled(enabled) }
-    }
 
     fun onSelectTheme(preference: ThemePreference) {
         viewModelScope.launch { settingsRepository.setThemePreference(preference) }

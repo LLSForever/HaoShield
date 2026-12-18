@@ -12,8 +12,6 @@ data class ProtectedScreenUiState(
     val sessionMode: SessionMode? = null,
     val isSessionActive: Boolean = false,
     val isAmbientMusicPlaying: Boolean = false,
-    val currentQuote: String? = null,
-    val quoteVisible: Boolean = false,
     val endSessionHint: String? = null,
     val isEndingSession: Boolean = false,
     val emergencyStep: EmergencyExitStep? = null,
@@ -23,7 +21,8 @@ data class ProtectedScreenUiState(
     val hasNfcToken: Boolean = false,
     val intention: String? = null,
     val intentionDraft: String = "",
-    val showIntentionPrompt: Boolean = false,
+    /** No intention is set yet, so a swipe up can open the field to name one. */
+    val canSetIntention: Boolean = false,
 ) {
     val protectionMessage: String
         get() = intention?.takeIf { it.isNotBlank() }?.let { "For: $it" }

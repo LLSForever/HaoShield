@@ -14,9 +14,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -52,12 +54,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -110,6 +112,11 @@ fun ProtectedScreen(
     var resting by rememberSaveable { mutableStateOf(false) }
     // True while the intention is being written, so the rest of the screen can withdraw.
     var writingIntention by remember { mutableStateOf(false) }
+    // The intention field is out of sight until a swipe up brings it; a swipe down or Not now
+    // puts it away again. Nothing asks for an intention: the time is the person's own.
+    var intentionOpen by rememberSaveable { mutableStateOf(false) }
+    val showIntentionField = intentionOpen && uiState.canSetIntention
+    val swipeEnabled = uiState.emergencyStep == null && !resting && uiState.canSetIntention
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
@@ -127,6 +134,26 @@ fun ProtectedScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // A swipe up opens the intention field, a swipe down puts it away. Before the tap
+            // below, so a drag is never also read as a tap that rests the screen.
+            .pointerInput(swipeEnabled) {
+                if (!swipeEnabled) return@pointerInput
+                val threshold = SWIPE_THRESHOLD.toPx()
+                var travel = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { travel = 0f },
+                    onDragEnd = {
+                        when {
+                            travel < -threshold -> intentionOpen = true
+                            travel > threshold && !writingIntention -> intentionOpen = false
+                        }
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        travel += dragAmount
+                    },
+                )
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -224,16 +251,15 @@ fun ProtectedScreen(
 
                 // Incense below the clock — time passing without being counted. Faint, and it
                 // withdraws with the rest of the still centre while an intention is written.
-                // Drawn a quarter over its intrinsic 120×180dp: at the whisper register the small
-                // version read as a smudge, and the thread of smoke needs room to be a line. Not
-                // larger than this — the screen below it still has to hold the intention prompt
-                // and the way out without either being pushed off a short display.
+                // Drawn half again over its intrinsic 120×180dp: with the quotes gone and the
+                // intention field tucked behind a swipe, the burner is the screen's one picture
+                // and the thread of smoke has room to be a line.
                 Image(
                     painter = painterResource(R.drawable.ill_session_incense),
                     contentDescription = null,
                     modifier = Modifier
                         .padding(top = HaoTheme.spacing.lg)
-                        .size(width = 150.dp, height = 225.dp),
+                        .size(width = 180.dp, height = 270.dp),
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
                 )
@@ -256,42 +282,17 @@ fun ProtectedScreen(
                 )
             }
 
-            // The quote's own room: the flexible space below the still centre belongs to it, so a
-            // quote arriving or leaving changes nothing else's place — it surfaces and sinks in
-            // standing water. The clock above does not move.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(lerp(0.35f, 1.2f, stillness))
-                    .padding(vertical = HaoTheme.spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                // A plain alpha fade rather than AnimatedVisibility: the room is already held, so
-                // the quote only needs to appear and disappear, never to claim or release space.
-                // Remembering the last words lets a departing quote fade out still legible instead
-                // of vanishing to blank mid-fade.
-                var lastQuote by remember { mutableStateOf("") }
-                uiState.currentQuote?.let { lastQuote = it }
-                val quoteAlpha by animateFloatAsState(
-                    targetValue = if (uiState.quoteVisible && uiState.currentQuote != null) 1f else 0f,
-                    animationSpec = tween(durationMillis = HaoMotion.GENTLE),
-                    label = "quote",
-                )
-                Text(
-                    text = lastQuote,
-                    // While the intention is being written, the quote withdraws with the rest.
-                    modifier = Modifier.graphicsLayer { alpha = quoteAlpha * stillness },
-                    style = HaoTheme.type.voice.copy(fontStyle = FontStyle.Italic),
-                    color = HaoTheme.colors.inkSoft,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            // Open water below the still centre. Its weight keeps the clock where it was.
+            Spacer(modifier = Modifier.weight(lerp(0.35f, 1.2f, stillness)))
 
-            // The invitation to name the time — the one thing that stays present while writing.
+            // The field to name the time, faded up from below by a swipe — the one thing that
+            // stays present while writing.
             AnimatedVisibility(
-                visible = uiState.showIntentionPrompt,
-                enter = fadeIn(animationSpec = tween(durationMillis = HaoMotion.GENTLE)),
-                exit = fadeOut(animationSpec = tween(durationMillis = HaoMotion.STANDARD)),
+                visible = showIntentionField,
+                enter = fadeIn(animationSpec = tween(durationMillis = HaoMotion.GENTLE)) +
+                    slideInVertically(animationSpec = tween(HaoMotion.GENTLE)) { it / 4 },
+                exit = fadeOut(animationSpec = tween(durationMillis = HaoMotion.STANDARD)) +
+                    slideOutVertically(animationSpec = tween(HaoMotion.STANDARD)) { it / 4 },
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -313,14 +314,25 @@ fun ProtectedScreen(
                         modifier = Modifier.padding(top = HaoTheme.spacing.xs),
                         horizontalArrangement = Arrangement.spacedBy(HaoTheme.spacing.md),
                     ) {
-                        TextButton(onClick = viewModel::onDismissIntentionPrompt) {
+                        TextButton(
+                            onClick = {
+                                focusManager.clearFocus()
+                                intentionOpen = false
+                            },
+                        ) {
                             Text(
                                 text = "Not now",
                                 style = HaoTheme.type.caption,
                                 color = HaoTheme.colors.inkFaint,
                             )
                         }
-                        TextButton(onClick = viewModel::onSubmitIntention) {
+                        TextButton(
+                            onClick = {
+                                focusManager.clearFocus()
+                                intentionOpen = false
+                                viewModel.onSubmitIntention()
+                            },
+                        ) {
                             Text(
                                 text = "Set intention",
                                 style = HaoTheme.type.caption,
@@ -376,7 +388,26 @@ fun ProtectedScreen(
 
             }
 
-            Spacer(modifier = Modifier.height(HaoTheme.spacing.xl))
+            // The way to the intention: low key, below everything, never full ink. A tap opens
+            // it too, for anyone who doesn't swipe.
+            val swipeHintAlpha by animateFloatAsState(
+                targetValue = if (uiState.canSetIntention && !showIntentionField) SWIPE_HINT_ALPHA else 0f,
+                animationSpec = tween(durationMillis = HaoMotion.GENTLE),
+                label = "swipeHint",
+            )
+            Text(
+                text = "Swipe up to set intention",
+                modifier = Modifier
+                    .padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.md)
+                    .graphicsLayer { alpha = swipeHintAlpha * stillness }
+                    .clickable(
+                        enabled = swipeEnabled && !showIntentionField,
+                        onClickLabel = "Set an intention",
+                    ) { intentionOpen = true },
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkFaint,
+                textAlign = TextAlign.Center,
+            )
         }
 
         // Fade the emergency panel in and out; remember the last step so the exit fade has content.
@@ -465,6 +496,12 @@ private fun Modifier.withdraw(fraction: Float): Modifier = this
     }
 
 private const val RESTING_BRIGHTNESS = 0.01f
+
+/** How far a finger travels up (or down) before it counts as a swipe for the intention. */
+private val SWIPE_THRESHOLD = 48.dp
+
+/** The swipe line sits under the ink, never at full strength. */
+private const val SWIPE_HINT_ALPHA = 0.6f
 
 /** How long the rest-the-screen gesture is explained before the screen falls quiet. */
 private const val REST_HINT_MILLIS = 20_000L
