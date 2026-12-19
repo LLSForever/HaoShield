@@ -21,7 +21,7 @@ class EncouragementTest {
     fun `a single day is one of the last four, not a run and not a nought`() {
         val record = Encouragement.addSitting(EncouragementRecord(), day = 10, today = 10)
         val header = Encouragement.header(record, today = 10)
-        assertEquals("Sitting. One of the last four days.", header.sitting)
+        assertEquals("Practice. One of the last four days.", header.sitting)
         assertNull(header.reading)
         assertNull(header.direction)
     }
@@ -31,7 +31,7 @@ class EncouragementTest {
         var record = EncouragementRecord()
         listOf(8L, 9L, 10L).forEach { record = Encouragement.addSitting(record, it, today = 10) }
         assertEquals(
-            "Sitting. Three days in a row.",
+            "Practice. Three days in a row.",
             Encouragement.header(record, today = 10).sitting,
         )
     }
@@ -41,7 +41,7 @@ class EncouragementTest {
         var record = EncouragementRecord()
         listOf(7L, 8L, 10L).forEach { record = Encouragement.addSitting(record, it, today = 10) }
         assertEquals(
-            "Sitting. Three of the last four days.",
+            "Practice. Three of the last four days.",
             Encouragement.header(record, today = 10).sitting,
         )
     }
@@ -51,7 +51,7 @@ class EncouragementTest {
         var record = EncouragementRecord()
         listOf(8L, 9L).forEach { record = Encouragement.addSitting(record, it, today = 10) }
         assertEquals(
-            "Sitting. Two days in a row.",
+            "Practice. Two days in a row.",
             Encouragement.header(record, today = 10).sitting,
         )
     }
@@ -61,7 +61,7 @@ class EncouragementTest {
         var record = EncouragementRecord()
         listOf(7L, 8L).forEach { record = Encouragement.addSitting(record, it, today = 10) }
         assertEquals(
-            "Sitting. Two of the last four days.",
+            "Practice. Two of the last four days.",
             Encouragement.header(record, today = 10).sitting,
         )
     }
@@ -106,7 +106,7 @@ class EncouragementTest {
         record = Encouragement.addReading(record, day = 10, millis = hour, today = 10)
         val header = Encouragement.header(record, today = 10)
         assertEquals("Reading. One of the last four days.", header.reading)
-        assertEquals("Sitting. One of the last four days.", header.sitting)
+        assertEquals("Practice. One of the last four days.", header.sitting)
     }
 
     @Test

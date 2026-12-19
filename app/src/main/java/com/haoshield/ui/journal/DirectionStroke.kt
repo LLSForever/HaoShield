@@ -15,11 +15,12 @@ import com.haoshield.ui.theme.HaoTheme
 
 /**
  * One quiet stroke for the reading that has already left the window: up, down, or level.
- * No scale, no numeral, and nothing to tap.
+ * No scale, no numeral, and nothing to tap. Drawn in the theme's warm gold so the direction
+ * reads as a mark on the paper rather than another line of caption.
  */
 @Composable
 fun DirectionStroke(direction: ReadingDirection, modifier: Modifier = Modifier) {
-    val ink = HaoTheme.colors.inkSoft
+    val gold = HaoTheme.colors.gold
     val description = when (direction) {
         ReadingDirection.UP -> "Reading, lately more"
         ReadingDirection.DOWN -> "Reading, lately less"
@@ -50,6 +51,6 @@ fun DirectionStroke(direction: ReadingDirection, modifier: Modifier = Modifier) 
                 path.quadraticTo(width * 0.5f, mid - 1.dp.toPx(), width - pad, mid)
             }
         }
-        drawPath(path = path, color = ink, style = stroke)
+        drawPath(path = path, color = gold, style = stroke)
     }
 }

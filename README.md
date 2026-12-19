@@ -47,7 +47,7 @@ The app's pulse is not a frame rate; it is a person at ease.
 
 - **真 — the app does not deceive.** No manufactured urgency, and no invented numbers.
   On the practice path, Reflections may keep one quiet line about the last three or four
-  days of reading and of sitting, said in words — "three of the last four days", or
+  days of reading and of practice, said in words — "three of the last four days", or
   "one hour a day for three days". A missed day changes the sentence and stops. Nothing
   asks you to repair it, and no longest run is kept. When a day leaves that window its
   amount is let go; what remains is a single stroke, up, down, or steady, with no numeral
@@ -75,10 +75,11 @@ written sentence about why, and lasts fifteen minutes, after which the boundary 
 returns. Passing through is a renewal of intention, not a toll paid once. The sentence is
 kept in Reflections against the app it was written for.
 
-And Reflections keeps a season, not an archive. Entries dim as they age and are let go
-after thirty days — visibly fading rather than silently disappearing — because a journal
-left to grow becomes a ledger to scroll and manage, which is the hoarding logic this app
-exists to resist. The encouragement line above the writing is not a tally of those entries.
+And Reflections keeps a season, not an archive. The words under the eye stay fully present;
+older entries recede as they fall down the page, and anything past thirty days is let go —
+because a journal left to grow becomes a ledger to scroll and manage, which is the hoarding
+logic this app exists to resist. The encouragement band above the season is not a tally of
+those entries. Writing belongs during protected time and when a time ends, not on this page.
 
 ## What the app refuses
 

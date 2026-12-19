@@ -1,92 +1,60 @@
 package com.haoshield.desktop
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
-import com.haoshield.domain.model.JournalEntry
-import com.haoshield.domain.model.JournalEntryType
-import com.haoshield.ui.components.GrowingNote
-import com.haoshield.ui.components.GrowingNoteField
+import com.haoshield.domain.model.JournalFocalFade
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
 import com.haoshield.ui.journal.JournalDateFormatter
 import com.haoshield.ui.journal.toUiModel
 import com.haoshield.ui.theme.HaoTheme
-import kotlinx.coroutines.launch
 
 /**
  * What was written down, newest first, under the day it was written.
  *
- * Entries fade as their season passes — the same retention the phone applies, since the rule lives
- * in the domain and neither app decides it alone. Nothing here is editable: a journal you can go
- * back and tidy is a journal you will argue with.
+ * Writing belongs during protected time and on the end-of-session reflection, not on this page.
+ * Entries stay for a season — the same retention the phone applies, since the rule lives in the
+ * domain and neither app decides it alone. Nothing here is editable: a journal you can go back
+ * and tidy is a journal you will argue with.
  */
 @Composable
 fun JournalScreen(graph: DesktopGraph, onBack: () -> Unit) {
     val entries by graph.journalRepository.observeEntries().collectAsState(initial = emptyList())
     val newestFirst = entries.sortedByDescending { it.createdAtEpochMillis }
-    var draft by remember { mutableStateOf("") }
-    val filling = GrowingNote.fillsThePage(draft)
-    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = HaoTheme.spacing.screenH),
     ) {
-        HaoBackLink(
-            onClick = {
-                val text = draft.trim()
-                val wasFilling = filling
-                scope.launch {
-                    if (text.isNotEmpty()) {
-                        graph.journalRepository.saveEntry(
-                            JournalEntry(
-                                content = text,
-                                createdAtEpochMillis = System.currentTimeMillis(),
-                                type = JournalEntryType.REFLECTION,
-                            ),
-                        )
-                    }
-                    draft = ""
-                    if (!wasFilling) onBack()
-                }
-            },
-            label = "Done",
+        HaoBackLink(onClick = onBack)
+
+        Text(
+            text = "Reflections",
+            style = HaoTheme.type.heading,
+            color = HaoTheme.colors.ink,
+            modifier = Modifier.padding(top = HaoTheme.spacing.sm),
         )
-
-        if (!filling) {
-            Text(
-                text = "Reflections",
-                style = HaoTheme.type.heading,
-                color = HaoTheme.colors.ink,
-                modifier = Modifier.padding(top = HaoTheme.spacing.sm),
-            )
-        }
-
-        GrowingNoteField(
-            value = draft,
-            onValueChange = { draft = it },
-            placeholder = "A few words, or none",
-            fill = filling,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = HaoTheme.spacing.md),
+        Text(
+            text = "Kept for a season, then let go.",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier.padding(top = HaoTheme.spacing.xs, bottom = HaoTheme.spacing.md),
         )
-
-        if (filling) return@Column
 
         if (newestFirst.isEmpty()) {
             Text(
@@ -102,50 +70,80 @@ fun JournalScreen(graph: DesktopGraph, onBack: () -> Unit) {
             return@Column
         }
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        val rows = buildList {
             var lastDay: String? = null
-
             newestFirst.forEach { entry ->
                 val day = JournalDateFormatter.formatDay(entry.createdAtEpochMillis)
                 if (day != lastDay) {
                     lastDay = day
-                    item(key = "day-$day-${entry.id}") {
-                        HaoSectionLabel(text = day, topDivider = true)
-                    }
+                    add(JournalRow.Day(day = day, key = "day-$day-${entry.id}"))
                 }
-
-                item(key = "entry-${entry.id}") {
-                    val model = entry.toUiModel()
-
-                    Column(modifier = Modifier.padding(top = HaoTheme.spacing.md)) {
-                        Text(
-                            text = buildString {
-                                append(model.formattedTime)
-                                append(" · ")
-                                append(model.typeLabel)
-                                model.appLabel?.let { append(" · $it") }
-                            },
-                            style = HaoTheme.type.label,
-                            color = HaoTheme.colors.inkFaint,
-                        )
-
-                        Text(
-                            text = model.content,
-                            style = HaoTheme.type.body,
-                            color = HaoTheme.colors.ink.copy(alpha = model.alpha),
-                            modifier = Modifier.padding(top = HaoTheme.spacing.xs),
-                        )
-                    }
-                }
+                add(JournalRow.Entry(entryId = entry.id, key = "entry-${entry.id}"))
             }
+        }
+        val entriesById = newestFirst.associateBy { it.id }
+        val listState = rememberLazyListState()
+        val firstVisible = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+        val firstIndex = firstVisible?.index ?: listState.firstVisibleItemIndex
+        val firstOffset = listState.firstVisibleItemScrollOffset
+        val firstSize = firstVisible?.size ?: 0
 
-            item(key = "tail") {
-                Text(
-                    text = " ",
-                    style = HaoTheme.type.caption,
-                    modifier = Modifier.padding(bottom = HaoTheme.spacing.xl),
-                )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = maxHeight),
+            ) {
+                itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
+                    val opacity = JournalFocalFade.opacityForItem(
+                        itemIndex = index,
+                        firstVisibleIndex = firstIndex,
+                        firstVisibleOffset = firstOffset,
+                        firstVisibleSize = firstSize,
+                    )
+                    when (row) {
+                        is JournalRow.Day -> {
+                            HaoSectionLabel(
+                                text = row.day,
+                                topDivider = true,
+                                modifier = Modifier.graphicsLayer { alpha = opacity },
+                            )
+                        }
+                        is JournalRow.Entry -> {
+                            val model = entriesById.getValue(row.entryId).toUiModel()
+                            Column(
+                                modifier = Modifier
+                                    .padding(top = HaoTheme.spacing.md)
+                                    .graphicsLayer { alpha = opacity },
+                            ) {
+                                Text(
+                                    text = buildString {
+                                        append(model.formattedTime)
+                                        append(" · ")
+                                        append(model.typeLabel)
+                                        model.appLabel?.let { append(" · $it") }
+                                    },
+                                    style = HaoTheme.type.label,
+                                    color = HaoTheme.colors.inkFaint,
+                                )
+                                Text(
+                                    text = model.content,
+                                    style = HaoTheme.type.body,
+                                    color = HaoTheme.colors.ink,
+                                    modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+private sealed class JournalRow {
+    abstract val key: String
+
+    data class Day(val day: String, override val key: String) : JournalRow()
+    data class Entry(val entryId: Long, override val key: String) : JournalRow()
 }
