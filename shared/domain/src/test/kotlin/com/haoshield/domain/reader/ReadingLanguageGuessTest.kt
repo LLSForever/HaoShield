@@ -47,10 +47,11 @@ class ReadingLanguageGuessTest {
     fun `the shelf lists each language once and finds the first book in each`() {
         assertEquals(listOf(ReaderLanguage.ENGLISH, ReaderLanguage.CHINESE_SIMPLIFIED), ReaderLibrary.languages)
         assertEquals(FalunDafaBooks.ZhuanFalunChinese, ReaderLibrary.defaultFor(ReaderLanguage.CHINESE_SIMPLIFIED))
-        assertEquals(
-            listOf(FalunDafaBooks.ZhuanFalunEnglish, FalunDafaBooks.EssentialsEnglish),
-            ReaderLibrary.editionsIn(ReaderLanguage.ENGLISH),
-        )
+        val english = ReaderLibrary.editionsIn(ReaderLanguage.ENGLISH)
+        assertEquals(FalunDafaBooks.ZhuanFalunEnglish, english[0])
+        assertEquals(FalunDafaBooks.EssentialsEnglish, english[1])
+        assertEquals(HongYinBooks.HongYin1English, english[2])
+        assertEquals(HongYinBooks.HongYin6English, english.last())
     }
 
     @Test

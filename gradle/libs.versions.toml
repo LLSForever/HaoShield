@@ -18,6 +18,7 @@ zxingCore = "3.5.3"
 junit = "4.13.2"
 composeMultiplatform = "1.7.3"
 jsoup = "1.18.3"
+pdfbox = "2.0.32"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -54,6 +55,7 @@ androidx-camera-mlkit-vision = { group = "androidx.camera", name = "camera-mlkit
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+pdfbox = { group = "org.apache.pdfbox", name = "pdfbox", version.ref = "pdfbox" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

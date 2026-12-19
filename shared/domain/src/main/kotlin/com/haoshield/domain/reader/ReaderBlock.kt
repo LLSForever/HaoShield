@@ -18,7 +18,29 @@ data class ReaderBlock(
     /** True on the heading that opens [section]. */
     val startsSection: Boolean = false,
 ) {
-    enum class Kind { CHAPTER_TITLE, HEADING, PARAGRAPH }
+    enum class Kind {
+        CHAPTER_TITLE,
+        HEADING,
+        PARAGRAPH,
+
+        /** One line of a poem, kept as its own line. */
+        VERSE,
+
+        /** A blank line between stanzas. The text is empty. */
+        STANZA_BREAK,
+
+        /** The date, or a short note, under a poem. */
+        COLOPHON,
+
+        /** A footnote belonging to the poem. */
+        FOOTNOTE,
+
+        /**
+         * A scanned page. The text is empty once the picture has been loaded; until then it may
+         * hold the picture's address.
+         */
+        PICTURE,
+    }
 }
 
 /** A heading that opens a section, as the contents list it. */

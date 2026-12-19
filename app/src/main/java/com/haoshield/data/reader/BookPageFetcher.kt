@@ -20,8 +20,9 @@ import javax.net.ssl.HttpsURLConnection
 class BookPageFetcher @Inject constructor() {
 
     suspend fun fetch(url: String): ByteArray = withContext(Dispatchers.IO) {
-        if (!ReaderHosts.isAllowed(url)) throw IOException("Not a book page: $url")
-        val connection = URL(url).openConnection() as HttpsURLConnection
+        val target = url.substringBefore('#')
+        if (!ReaderHosts.isAllowed(target)) throw IOException("Not a book page: $url")
+        val connection = URL(target).openConnection() as HttpsURLConnection
         try {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS

@@ -55,12 +55,12 @@ have the reader, the practices, the gong, or a home screen.
 These are present on Android today, on the same Home as the glyph, for everyone who finishes the
 introduction.
 
-- **Read.** Zhuan Falun and Essentials for Further Advancement, each in English and in Simplified
-  Chinese (`FalunDafaBooks`). No book text is in the repository. The phone loads pages from
-  `en.falundafa.org` and `gb.falundafa.org` over HTTPS, and can keep a copy for offline use. At
-  the end of a chapter the reader still turns a lifted page corner. [#24](https://github.com/LLSForever/HaoShield/pull/24)
-  is open and would replace that corner with a quiet text footer: Contents on the left, Next on
-  the right, the next chapter's title under it.
+- **Read.** Zhuan Falun, Essentials for Further Advancement, and Hong Yin through Hong Yin VI,
+  each in English and in Chinese (`FalunDafaBooks`, `HongYinBooks`). No book text is in the
+  repository. The phone loads pages from `en.falundafa.org` and `gb.falundafa.org` over HTTPS,
+  and can keep a copy for offline use. At the end of a chapter a quiet footer offers Contents
+  on the left and Next, with the next chapter's title, on the right. A Hong Yin poem is a
+  chapter, so Next turns to the next poem.
 - **Practise.** A sequence of recordings or quiet stretches, played inside the app, including with
   the screen off. The five Falun Dafa exercises are a preset, not a special case, and "The five
   exercises" is added the first time Practise is opened. Standing exercises, sitting meditation,
@@ -105,8 +105,8 @@ walk through the same door and land on the same Home.
 
 - [#25](https://github.com/LLSForever/HaoShield/pull/25) is merged: "Hǎo Shield page: intention
   behind a swipe, no quotes, larger incense". That is the session screen described above.
-- [#24](https://github.com/LLSForever/HaoShield/pull/24) is open: "Reader: a quiet text footer in
-  place of the turned page". On `main` the lifted corner is still what a chapter ends with.
+- [#24](https://github.com/LLSForever/HaoShield/pull/24) is merged: "Reader: a quiet text footer in
+  place of the turned page". A chapter ends with that footer.
 
 ## A choice at the door
 
@@ -187,7 +187,7 @@ updater, the accessibility button and the optional home screen stay too.
 
 What stays closed:
 
-- Read, and with it Zhuan Falun, Essentials for Further Advancement, and any fetch from
+- Read, and with it Zhuan Falun, Essentials for Further Advancement, Hong Yin, and any fetch from
   `falundafa.org`.
 - Practise, the exercise presets, and the gong. The gong is opened from Practise. Its first-run
   schedule is *Sending righteous thoughts*, and the screen that could add the plain daily strike

@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -48,7 +49,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -134,6 +137,7 @@ fun ReaderScreen(
                 state.unavailable -> Unavailable(onRetry = viewModel::retry, onBack = onNavigateBack)
                 else -> ChapterText(
                     blocks = state.blocks,
+                    pictures = state.pictures,
                     styles = styles,
                     settings = settings,
                     listState = listState,
@@ -214,6 +218,7 @@ fun ReaderScreen(
 @Composable
 private fun ChapterText(
     blocks: List<ReaderBlock>,
+    pictures: List<ImageBitmap>,
     styles: ReaderTextStyles,
     settings: ReaderSettings,
     listState: LazyListState,
@@ -279,6 +284,39 @@ private fun ChapterText(
                         .padding(bottom = paragraphGap)
                         .placeMark(block.index == markedBlockIndex, margin, styles.paragraph.lineHeight),
                 )
+                // A poem's lines sit close, with a blank line only where the stanza breaks.
+                ReaderBlock.Kind.VERSE -> Text(
+                    text = block.text,
+                    style = styles.paragraph,
+                    color = HaoTheme.colors.ink,
+                    modifier = Modifier
+                        .padding(bottom = 2.dp)
+                        .placeMark(block.index == markedBlockIndex, margin, styles.paragraph.lineHeight),
+                )
+                ReaderBlock.Kind.STANZA_BREAK -> Spacer(modifier = Modifier.height(headingGap))
+                ReaderBlock.Kind.COLOPHON -> Text(
+                    text = block.text,
+                    style = styles.paragraph,
+                    color = HaoTheme.colors.inkSoft,
+                    modifier = Modifier.padding(top = headingGap, bottom = paragraphGap),
+                )
+                ReaderBlock.Kind.FOOTNOTE -> Text(
+                    text = block.text,
+                    style = HaoTheme.type.caption,
+                    color = HaoTheme.colors.inkSoft,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.sm),
+                )
+                ReaderBlock.Kind.PICTURE -> {
+                    val pictureIndex = blocks.subList(0, block.index + 1).count { it.kind == ReaderBlock.Kind.PICTURE } - 1
+                    pictures.getOrNull(pictureIndex)?.let { bitmap ->
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Page",
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = HaoTheme.spacing.md),
+                        )
+                    }
+                }
             }
         }
         item(key = "end") {
