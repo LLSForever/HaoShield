@@ -2,10 +2,6 @@ package com.haoshield.data.reader
 
 import com.haoshield.domain.reader.ReaderBlock
 import com.haoshield.domain.reader.ReaderBlock.Kind
-import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.pdmodel.PDPage
-import org.apache.pdfbox.text.PDFTextStripper
-import org.apache.pdfbox.text.TextPosition
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.io.IOException
@@ -24,9 +20,14 @@ import java.io.IOException
  */
 object PoemPages {
 
-    fun fromPdf(bytes: ByteArray, baseUri: String, chapterTitle: String): List<ReaderBlock> =
+    fun fromPdf(
+        bytes: ByteArray,
+        baseUri: String,
+        chapterTitle: String,
+        lines: PdfLineSource,
+    ): List<ReaderBlock> =
         try {
-            blocksOf(pdfPoems(bytes), baseUri, chapterTitle)
+            blocksOf(pdfPoems(lines.pages(bytes)), baseUri, chapterTitle)
         } catch (e: IOException) {
             listOf(titleBlock(chapterTitle))
         }
@@ -39,9 +40,11 @@ object PoemPages {
             return blocksOf(englishPoems(document), baseUri, chapterTitle)
         }
         val numbered = document.select("a[name]").filter { ANCHOR.matches(it.attr("name")) }
-        // Two-digit anchors are how these volumes mark poems. A lecture's sections are "1", "2".
+        // A lecture also numbers its later sections "10", "11". Those pages are poems only when
+        // the anchors actually open poems; otherwise the lecture parser has to see the page.
         if (numbered.isNotEmpty()) {
-            return blocksOf(chinesePoems(document), baseUri, chapterTitle)
+            val poems = chinesePoems(document)
+            if (poems.isNotEmpty()) return blocksOf(poems, baseUri, chapterTitle)
         }
         val pictures = pictureUrls(document)
         val words = document.body()?.text()?.trim().orEmpty()
@@ -91,12 +94,10 @@ object PoemPages {
         }
     }
 
-    private fun pdfPoems(bytes: ByteArray): List<Poem> {
-        val stripper = LineStripper()
-        PDDocument.load(bytes).use { document -> stripper.getText(document) }
+    private fun pdfPoems(pages: List<List<PdfTextLine>>): List<Poem> {
         val poems = mutableListOf<PoemBuilder>()
         var notes: PoemBuilder? = null
-        for (page in stripper.pages) {
+        for (page in pages) {
             if (page.any { DOTS.containsMatchIn(it.text) }) continue
             val body = withoutFooter(page)
             if (body.isEmpty()) continue
@@ -125,9 +126,9 @@ object PoemPages {
 
     private class PoemBuilder(val title: String) {
         private val lines = mutableListOf<String>()
-        fun append(body: List<PdfLine>, skip: Int) {
+        fun append(body: List<PdfTextLine>, skip: Int) {
             val rest = body.drop(skip)
-            var previous: PdfLine? = null
+            var previous: PdfTextLine? = null
             for (line in rest) {
                 if (previous != null && line.y - previous.y > STANZA_GAP) lines += ""
                 lines += line.text
@@ -137,40 +138,14 @@ object PoemPages {
         fun build(): Poem = Poem(title, joinHyphens(lines), emptyList())
     }
 
-    private class LineStripper : PDFTextStripper() {
-        val pages = mutableListOf<List<PdfLine>>()
-        private val current = mutableListOf<PdfLine>()
-        init {
-            sortByPosition = true
-        }
-        override fun startPage(page: PDPage) {
-            current.clear()
-        }
-        override fun endPage(page: PDPage) {
-            pages += current.toList()
-        }
-        override fun writeString(text: String, textPositions: List<TextPosition>) {
-            if (textPositions.isEmpty() || text.isBlank()) return
-            val y = textPositions[0].yDirAdj
-            val last = current.lastOrNull()
-            if (last != null && kotlin.math.abs(last.y - y) < SAME_LINE) {
-                last.text += text
-            } else {
-                current += PdfLine(y, text)
-            }
-        }
-    }
-
-    private data class PdfLine(val y: Float, var text: String)
-
-    private fun withoutFooter(page: List<PdfLine>): List<PdfLine> {
+    private fun withoutFooter(page: List<PdfTextLine>): List<PdfTextLine> {
         val lowest = page.maxOfOrNull { it.y } ?: return page
         return page.filterNot { line ->
             line.y >= lowest - FOOTER_BAND && line.text.trim().all { it.isDigit() }
         }
     }
 
-    private fun titleOf(body: List<PdfLine>): String? {
+    private fun titleOf(body: List<PdfTextLine>): String? {
         if (body.size < 2) return null
         val firstGap = body[1].y - body[0].y
         if (firstGap > TITLE_GAP) return clean(body[0].text)
@@ -183,7 +158,7 @@ object PoemPages {
         return null
     }
 
-    private fun titleLines(body: List<PdfLine>): Int {
+    private fun titleLines(body: List<PdfTextLine>): Int {
         if (body.size < 2) return 1
         val firstGap = body[1].y - body[0].y
         if (firstGap > TITLE_GAP) return 1
@@ -323,7 +298,6 @@ object PoemPages {
         "^(January|February|March|April|May|June|July|August|September|October|November|December|Spring|Summer|Autumn|Fall|Winter)\\b",
     )
     private const val BREAK = "\u0001"
-    private const val SAME_LINE = 1.5f
     private const val TITLE_GAP = 26f
     private const val STANZA_GAP = 26f
     private const val FOOTER_BAND = 30f

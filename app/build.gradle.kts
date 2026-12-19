@@ -86,6 +86,9 @@ android {
 dependencies {
     implementation(project(":shared:domain"))
     implementation(project(":shared:data"))
+    // The phone's PDF reader. The desktop PDFBox used by the tests refers to java.awt
+    // and stops the app when a Hong Yin PDF is opened.
+    implementation(libs.pdfbox.android)
     implementation(project(":shared:ui"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

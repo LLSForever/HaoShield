@@ -1,6 +1,8 @@
 package com.haoshield.di
 
 import com.haoshield.data.local.ReaderPreferencesDataStore
+import com.haoshield.data.reader.AndroidPdfLineSource
+import com.haoshield.data.reader.PdfLineSource
 import com.haoshield.domain.reader.ReaderSettingsStore
 import com.haoshield.domain.reader.ReadingLanguageStore
 import com.haoshield.domain.reader.ReadingPlaceStore
@@ -24,4 +26,8 @@ abstract class ReaderModule {
     @Binds
     @Singleton
     abstract fun bindReadingLanguageStore(impl: ReaderPreferencesDataStore): ReadingLanguageStore
+
+    @Binds
+    @Singleton
+    abstract fun bindPdfLineSource(impl: AndroidPdfLineSource): PdfLineSource
 }
