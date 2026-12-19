@@ -58,9 +58,11 @@ introduction.
 - **Read.** Zhuan Falun, Essentials for Further Advancement, and Hong Yin through Hong Yin VI,
   each in English and in Chinese (`FalunDafaBooks`, `HongYinBooks`). No book text is in the
   repository. The phone loads pages from `en.falundafa.org` and `gb.falundafa.org` over HTTPS,
-  and can keep a copy for offline use. At the end of a chapter a quiet footer offers Contents
-  on the left and Next, with the next chapter's title, on the right. A Hong Yin poem is a
-  chapter, so Next turns to the next poem.
+  and can keep a copy for offline use. At the end of a chapter a quiet footer offers Previous,
+  with the previous chapter's title, on the left and Next, with the next chapter's title, on
+  the right. The first chapter leaves the left side empty; the last leaves the right side empty.
+  Contents stays on the tap-to-open reader menu. A Hong Yin poem is a chapter, so Next turns
+  to the next poem.
 - **Practise.** A sequence of recordings or quiet stretches, played inside the app, including with
   the screen off. The five Falun Dafa exercises are a preset, not a special case, and "The five
   exercises" is added the first time Practise is opened. Standing exercises, sitting meditation,
