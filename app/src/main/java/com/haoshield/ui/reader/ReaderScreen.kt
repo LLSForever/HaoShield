@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -146,6 +147,7 @@ fun ReaderScreen(
                     markedBlockIndex = state.markedBlockIndex,
                     onNextChapter = viewModel::openNextChapter,
                     onOpenContents = viewModel::showContents,
+                    controlsVisible = controlsVisible,
                     onTap = { controlsVisible = !controlsVisible },
                 )
             }
@@ -164,7 +166,17 @@ fun ReaderScreen(
                         .padding(horizontal = HaoTheme.spacing.screenH),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HaoBackLink(onClick = onNavigateBack, modifier = Modifier.weight(1f))
+                    HaoBackLink(onClick = onNavigateBack)
+                    Spacer(modifier = Modifier.weight(1f))
+                    // Contents sits with Back on this bar, so the two stay easy to reach
+                    // without stacking under the overlay or repeating in the settings sheet.
+                    HaoTextLink(
+                        text = "Contents",
+                        onClick = viewModel::showContents,
+                        style = HaoTheme.type.caption,
+                        color = HaoTheme.colors.inkSoft,
+                        alignEnd = state.soundPlaying == null,
+                    )
                     state.soundPlaying?.let { playing ->
                         SessionSoundToggle(isPlaying = playing, onToggle = viewModel::toggleSound)
                     }
@@ -181,7 +193,6 @@ fun ReaderScreen(
                     chapterTitle = state.chapter?.title.orEmpty(),
                     settings = settings,
                     onChange = viewModel::updateSettings,
-                    onOpenContents = viewModel::showContents,
                 )
             }
 
@@ -227,6 +238,7 @@ private fun ChapterText(
     markedBlockIndex: Int?,
     onNextChapter: () -> Unit,
     onOpenContents: () -> Unit,
+    controlsVisible: Boolean,
     onTap: () -> Unit,
 ) {
     val margin = readerMargin(settings.margin)
@@ -251,14 +263,24 @@ private fun ChapterText(
         ),
     ) {
         // The contents sit at the head of every chapter, where a reader looks for them.
+        // While the menu is open they move into the top bar with Back, and this slot
+        // keeps its height so the page does not jump.
         item(key = "contents-top") {
-            HaoTextLink(
-                text = "Contents",
-                onClick = onOpenContents,
-                modifier = Modifier.padding(bottom = HaoTheme.spacing.md),
-                style = HaoTheme.type.caption,
-                color = HaoTheme.colors.inkSoft,
-            )
+            Box(
+                modifier = Modifier
+                    .padding(bottom = HaoTheme.spacing.md)
+                    .heightIn(min = HEAD_CONTENTS_MIN_HEIGHT),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (!controlsVisible) {
+                    HaoTextLink(
+                        text = "Contents",
+                        onClick = onOpenContents,
+                        style = HaoTheme.type.caption,
+                        color = HaoTheme.colors.inkSoft,
+                    )
+                }
+            }
         }
         itemsIndexed(blocks, key = { _, block -> block.index }) { _, block ->
             when (block.kind) {
@@ -485,6 +507,7 @@ private fun Modifier.placeMark(marked: Boolean, margin: Dp, firstLineHeight: Tex
 private val MARK_WIDTH = 6.dp
 private val MARK_HEIGHT = 11.dp
 private val MARK_NOTCH = 3.dp
+private val HEAD_CONTENTS_MIN_HEIGHT = 44.dp
 
 private const val SAVE_DELAY_MS = 1_000L
 
