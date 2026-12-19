@@ -39,7 +39,6 @@ fun ReaderControls(
     chapterTitle: String,
     settings: ReaderSettings,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
-    onOpenContents: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -50,15 +49,14 @@ fun ReaderControls(
             .navigationBarsPadding()
             .padding(horizontal = HaoTheme.spacing.screenH, vertical = HaoTheme.spacing.md),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = chapterTitle,
-                style = HaoTheme.type.caption,
-                color = HaoTheme.colors.inkSoft,
-                modifier = Modifier.weight(1f),
-            )
-            HaoTextLink(text = "Contents", onClick = onOpenContents)
-        }
+        Text(
+            text = chapterTitle,
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = HaoTheme.spacing.sm),
+        )
 
         Stepper(
             label = "Text size",
