@@ -320,41 +320,61 @@ pass without comment. Its job is to encourage the practice and the habit of retu
 is not there to be beaten, protected, or compared.
 
 The README refuses streaks, manufactured urgency, and scores. That refusal still governs the
-session, the journal, Home, and anything that would rank a person against themselves or anyone
-else. This section is the one narrow exception, and the limits below are what keep it inside the
-refusal. A number you can lose, a chart you can study, or a board you can climb is the attachment
-the line exists to avoid. When it is built, the README's "no streaks" and "no scores" are
-rewritten in the same change, so they name this line and its limits. Until then they still
-describe the app as it is.
+session, Home, and anything that would rank a person against themselves or anyone else. This
+section is the one narrow exception, and the limits below are what keep it inside the refusal. A
+number you can lose, a chart you can study, or a board you can climb is the attachment the line
+exists to avoid. When it is built, the README's "no streaks" and "no scores" are rewritten in
+the same change, so they name this line and its limits. Until then they still describe the app
+as it is.
 
-### The journal stays as it is
+### The page, and its name
 
-The journal is already the light version of remembering, and it stays that. It holds the sentence
-written to pass a boundary, the reflection at the end of a session, and an ending without the
-Shield. Words, for thirty days, dimming as they age. It does not count days, sittings, or hours,
-and this line is not added to it. Reading and sitting are not copied into the journal as figures.
-The journal remains intentions.
+The journal is already the light version of remembering, and the words stay the main event. It
+holds the sentence written to pass a boundary, the reflection at the end of a session, and an
+ending without the Shield. Entries dim as they age and are let go after thirty days. It does not
+count days, sittings, or hours. Reading and sitting are not copied into the entries as figures.
 
-### One sentence, for reading and for sitting
+The page may be renamed **Reflections**. That is the truer name for what a person does there.
+If it is renamed, the Home link takes the new name with it. Until that choice is made, the app
+and this document still say Journal for the screen as it exists (`JournalScreen`).
 
-Branch A only. Read and Practise may each carry one caption, in the same quiet type Home already
-uses for "Protected · 12 minutes". Home itself does not grow a second line for this. Branches B
-and C have no reader and no practices, so they have no caption. Windows has neither yet.
+On that page the encouragement is a quiet header, in caption ink, above the writing. It is not
+an entry, and it is not a second column beside the words. Free writing is what the page is for.
+The header is there only while it has something to say. Branches B and C have no reader and no
+practices, so they have no header: the page is the writing alone. Windows has neither yet. Home,
+Read, and Practise do not grow a copy of the line.
+
+### Writing
+
+Today the journal page is a list of notes already written. The only box is the short one when a
+session ends (`ReflectionScreen`): two lines, the placeholder "A few words, or none".
+
+The page this spec describes has the box on it. It starts compact, a few lines, about the size
+of that end-of-session field. If the person keeps writing, the same box grows until it is the
+page: a full note, the header and the older entries giving way as the words need the room.
+There is no second mode, no control that turns a short note into an editor, and no moment where
+the text is carried onto a different screen. A short note never has to grow. Leaving the long
+note brings the page back — the header if it has a line, the note just written, and the season
+of older ones.
+
+The box at the end of a session is this same field, so a reflection begun there is not a
+different kind of writing.
+
+### One sentence, for the last few days
 
 Reading and sitting are kept apart. A day of each is not added into one score.
 
-The caption is a sentence about the last few days.
+The header is a sentence about the last three or four days. That is the whole of the concrete
+window.
 
-- The model is "Three days this week." A run of days can be said the same way — "Three days in a
-  row" — and that sentence is the whole of the streak. No flame, no badge, no "day 12", no
-  longest run kept for later.
-- The container is the last seven days, not a calendar week that resets on Monday. "This week"
-  in the words means those days.
+- The model is "Three of the last four days." A run of days can be said the same way — "Three
+  days in a row" — and that sentence is the whole of the streak. No flame, no badge, no
+  "day 12", no longest run kept for later.
 - A missed day changes the sentence and stops. It does not announce a loss, show a zero, or ask
   to be repaired. Nothing reminds you in order to save the run.
-- An empty seven days leaves the caption off the page. Absence is not a nought.
-- When a day slips out of the seven, it is gone from the sentence. It is not filed as a record
-  of streaks.
+- An empty three or four days leaves the header off the page. Absence is not a nought.
+- When a day slips out of that window, it leaves the sentence. It is not filed as a record of
+  streaks.
 
 Sitting stays at days. The length of the sitting under way is already said by the player
 (`PracticeProgress`, `describeLength`). That is the sitting you are in. It does not become a
@@ -362,27 +382,26 @@ total of sittings past.
 
 ### The reading horizon
 
-Reading may also say how the recent days were spent. Past about a week, it stops counting out
-loud.
+Reading may also say how those recent days were spent. Past three or four days, the amounts fade
+out of words and into a direction.
 
-- Inside the last seven days, the time can be a sentence: "One hour a day for five days."
-  Concrete, recent, and in words. Not a row of seven amounts, and not a bar for each day.
-- When the days don't share a shape, the sentence stays with the days — "Four days this week" —
-  rather than letting one long day stand in as a total to beat.
-- Older than those seven days, the history collapses into one small mark: up, down, or steady.
-  No numeral beside it, and no tap that reveals one. Steady is said too. Calling a match a rise
-  or a fall would be the app deceiving you.
-- The mark is one stroke, in the same ink as the line drawings: a short rise, a short fall, or a
-  level line. Not axes, not a sparkline, not a history you can scroll. One stroke is the whole
-  of the older record. Several weeks collapsing at once still leave one stroke, not a chart of
-  the absence.
-- Up, down, or steady compares the newest week that still has amounts with the week before it:
-  more time, less time, or about the same. The comparison is made as that older week collapses,
-  and then only the direction is kept.
-- The collapse is real. The daily amounts older than seven days are let go, the way journal
-  entries are let go. A trend that can be opened back into hours is a chart with a lid on it.
-- The first week has the sentence only. The mark appears once a week has actually fallen behind
-  the horizon. A new reader is not greeted with a down stroke.
+- Inside the window, the time can be a sentence: "One hour a day for three days." Concrete,
+  recent, and in words. Not a row of amounts, and not a bar for each day.
+- When the days don't share a shape, the sentence stays with the days — "Three of the last four
+  days" — rather than letting one long day stand in as a total to beat.
+- Older than that, the history fades into a directional graph with no numbers: up, down, or
+  steady. No numeral beside it, and no tap that reveals one. Steady is said too. Calling a match
+  a rise or a fall would be the app deceiving you.
+- The graph is one quiet stroke in the same ink as the line drawings: a short rise, a short
+  fall, or a level line. No scale, no axes, no history you can scroll. Several older stretches
+  collapsing at once still leave that one direction, not a chart of the absence.
+- Up, down, or steady compares the newest days that still have amounts with the stretch just
+  older than them: more time, less time, or about the same. The comparison is made as those
+  days fade, and then only the direction is kept.
+- The fade is real. The daily amounts older than three or four days are let go, the way journal
+  entries are let go. A graph that can be opened back into hours is a chart with a lid on it.
+- The first few days have the sentence only. The graph appears once a day has actually faded
+  behind the horizon. A new reader is not greeted with a down stroke.
 
 ### Where it would have to be remembered
 
@@ -394,19 +413,19 @@ Nothing in the app stores this today.
   sittings.
 - The journal remembers the words, and prunes them when it is opened.
 
-The line wants a small record on the phone, with the other stores: no account, and nothing sent.
-For sitting, the days inside the open seven, and then nothing. For reading, those days with their
-amounts, and behind them a single direction once a week has collapsed. The numbers are dropped
-at the moment they age out, including on an open after a long absence, so a file cannot be asked
-later for the hours. The record stays on the phone if someone leaves branch A, as the books and
-the practices do, and the caption is simply not shown until they return.
+The header wants a small record on the phone, with the other stores: no account, and nothing
+sent. For sitting, the days inside the open three or four, and then nothing. For reading, those
+days with their amounts, and behind them a single direction once a day has faded. The numbers
+are dropped at the moment they age out, including on an open after a long absence, so a file
+cannot be asked later for the hours. The record stays on the phone if someone leaves branch A,
+as the books and the practices do, and the header is simply not shown until they return.
 
 ### Left open
 
-- The exact wording of an uneven reading week, beyond the preference above for naming the days
-  when the hours don't match.
-- Which edge of Read and of Practise the caption sits on. It is one line, in caption ink, and
-  only while it has something to say.
+- Whether the page takes the name Reflections, or keeps Journal. The header and the growing box
+  do not wait on that choice.
+- The exact wording of an uneven three or four days, beyond the preference above for naming the
+  days when the hours don't match.
 
 ## The home screen, later
 
