@@ -19,7 +19,7 @@ this.
 ## What it is
 
 Pressing Home opens the same Home you know: the 好 glyph and the temple along the foot of the
-screen, the way into Read and Practise. A swipe up, or the "Apps" link, opens a plain list of
+screen, and the links the path allows. A swipe up, or the "Apps" link, opens a plain list of
 your apps by name, with a search that looks only at the names on the phone. A long press on an
 app opens the phone's own page for it. Work-profile apps are listed with "work" after the name.
 
@@ -32,13 +32,18 @@ task of its own, declared disabled in the manifest with the HOME category. `Home
 enables it and asks Android to choose it. The app list comes from Android's launcher service
 (`InstalledApps`), so no permission beyond the existing launchable-apps query is needed.
 
+## Protected time
+
+While a session runs, apps you have chosen to rest leave the ordinary list. They are not gone.
+A closed line at the foot, **Rested**, holds them. Opening one is the same written sentence and
+the same fifteen minutes as the boundary. Search does not surface a rested app while that line
+is closed. An empty search that would have found one says that some apps are resting. Ending
+the session puts the list back. The accessibility boundary is unchanged, and so are websites.
+
 ## What it doesn't do yet
 
-This is stage 1 of the plan. Protected time doesn't change the list yet: apps you rest are
-still caught by the boundary as they are today, which now sends you back to this home screen.
-Folding resting apps away during protected time, favourites, and quiet lines such as the next
-gong come in later stages. [Three ways in](three-ways-in.md) sets those stages out, along with
-the choice of what Home opens onto.
+Favourites, and a quiet line for the next gong, are still later. [Three ways in](three-ways-in.md)
+sets those out, along with the choice of what Home opens onto. The known gaps below stay gaps.
 
 ## Known limits
 

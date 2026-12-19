@@ -2,6 +2,7 @@ package com.haoshield.domain.service
 
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
+import com.haoshield.domain.model.WayIn
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -34,4 +35,8 @@ interface SettingsStore {
     fun observeHasSeenIntro(): Flow<Boolean>
 
     suspend fun setHasSeenIntro(seen: Boolean)
+
+    fun observeWayIn(): Flow<WayIn?>
+
+    suspend fun setWayIn(way: WayIn)
 }

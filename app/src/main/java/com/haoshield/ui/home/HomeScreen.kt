@@ -67,6 +67,8 @@ fun HomeScreen(
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val showsPractice by viewModel.showsPractice.collectAsStateWithLifecycle()
+    val stillGoing by viewModel.stillGoing.collectAsStateWithLifecycle()
     val updateState by updateViewModel.homeState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -228,18 +230,46 @@ fun HomeScreen(
                 )
             }
 
-            // The ways in, plain and evenly spaced across the width: the four places you go from
-            // here, and Apps as well when Hǎo Shield is the phone's home screen. Making a Shield
-            // lives in Settings, so Home stays with the practice.
+            // A practice or a gong left running when the practice tools were closed. One line,
+            // and a way to end it. Off schedules need no door.
+            if (!showsPractice) {
+                stillGoing.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = HaoTheme.spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = item.sentence,
+                            style = HaoTheme.type.caption,
+                            color = HaoTheme.colors.inkSoft,
+                        )
+                        TextButton(onClick = { viewModel.endStillGoing(item) }) {
+                            Text(
+                                text = item.action,
+                                style = HaoTheme.type.caption,
+                                color = HaoTheme.colors.ink,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // The ways in, plain and evenly spaced. Read and Practise follow the path. Apps
+            // appears when Hǎo Shield is the phone's home screen, and does not bring them back.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = HaoTheme.spacing.sm),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                HomeLink("Read") { onNavigate(Route.ReaderLibrary.path) }
-                HomeLink("Practise") { onNavigate(Route.Practice.path) }
-                HomeLink("Journal") { onNavigate(Route.Journal.path) }
+                if (showsPractice) {
+                    HomeLink("Read") { onNavigate(Route.ReaderLibrary.path) }
+                    HomeLink("Practise") { onNavigate(Route.Practice.path) }
+                }
+                HomeLink("Reflections") { onNavigate(Route.Journal.path) }
                 if (isHomeScreen) HomeLink("Apps") { onNavigate(Route.Apps.path) }
                 HomeLink("Settings") { onNavigate(Route.Settings.path) }
             }

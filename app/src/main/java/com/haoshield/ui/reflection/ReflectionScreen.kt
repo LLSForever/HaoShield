@@ -1,5 +1,8 @@
 package com.haoshield.ui.reflection
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,8 +39,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.ui.art.FullBleedArt
+import com.haoshield.ui.components.GrowingNote
+import com.haoshield.ui.components.GrowingNoteField
 import com.haoshield.ui.components.HaoPrimaryButton
-import com.haoshield.ui.components.HaoTextField
 import com.haoshield.ui.theme.HaoTheme
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -58,6 +62,7 @@ fun ReflectionScreen(
     val noteArea = remember { BringIntoViewRequester() }
     var noteFocused by remember { mutableStateOf(false) }
     val keyboardOpen = WindowInsets.isImeVisible
+    val filling = GrowingNote.fillsThePage(uiState.reflectionText)
     LaunchedEffect(noteFocused, keyboardOpen) {
         if (noteFocused && keyboardOpen) noteArea.bringIntoView()
     }
@@ -79,46 +84,47 @@ fun ReflectionScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // The crane at rest in still water — the session's stillness, looked back on. Laid
-            // edge to edge, its water running out past both sides of the screen, and held short
-            // enough that the journal box still fits below it; any crop takes the water, not the
-            // crane. Tinted, not baked, so it follows Calm and Dusk.
-            FullBleedArt(
-                drawable = R.drawable.ill_reflection_crane,
-                tint = HaoTheme.colors.inkSoft,
-                bleed = HaoTheme.spacing.xl,
-                maxHeight = 260.dp,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
-            )
+            // The crane and the prompt give way as the note grows. It is the same field, not a
+            // second editor.
+            AnimatedVisibility(visible = !filling, enter = fadeIn(), exit = fadeOut()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    FullBleedArt(
+                        drawable = R.drawable.ill_reflection_crane,
+                        tint = HaoTheme.colors.inkSoft,
+                        bleed = HaoTheme.spacing.xl,
+                        maxHeight = 260.dp,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
+                    )
 
-            Text(
-                text = "Your protected time is complete.",
-                style = HaoTheme.type.heading,
-                color = HaoTheme.colors.ink,
-                textAlign = TextAlign.Center,
-            )
+                    Text(
+                        text = "Your protected time is complete.",
+                        style = HaoTheme.type.heading,
+                        color = HaoTheme.colors.ink,
+                        textAlign = TextAlign.Center,
+                    )
 
-            Text(
-                text = durationLine(uiState.minutesProtected),
-                modifier = Modifier.padding(top = HaoTheme.spacing.md),
-                style = HaoTheme.type.voice,
-                color = HaoTheme.colors.inkSoft,
-                textAlign = TextAlign.Center,
-            )
+                    Text(
+                        text = durationLine(uiState.minutesProtected),
+                        modifier = Modifier.padding(top = HaoTheme.spacing.md),
+                        style = HaoTheme.type.voice,
+                        color = HaoTheme.colors.inkSoft,
+                        textAlign = TextAlign.Center,
+                    )
 
-            val prompt = uiState.intention?.let { intention ->
-                "You set this time aside for $intention.\nDid you return to it?"
-            } ?: "Is there anything you'd like to keep from this time?"
-            Text(
-                text = prompt,
-                modifier = Modifier.padding(top = HaoTheme.spacing.lg),
-                style = HaoTheme.type.body,
-                color = HaoTheme.colors.inkSoft,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))
+                    val prompt = uiState.intention?.let { intention ->
+                        "You set this time aside for $intention.\nDid you return to it?"
+                    } ?: "Is there anything you'd like to keep from this time?"
+                    Text(
+                        text = prompt,
+                        modifier = Modifier.padding(top = HaoTheme.spacing.lg),
+                        style = HaoTheme.type.body,
+                        color = HaoTheme.colors.inkSoft,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))
+                }
+            }
 
             // The box and Done move as one, so typing never hides the way out.
             Column(
@@ -126,14 +132,14 @@ fun ReflectionScreen(
                     .fillMaxWidth()
                     .bringIntoViewRequester(noteArea),
             ) {
-                HaoTextField(
+                GrowingNoteField(
                     value = uiState.reflectionText,
                     onValueChange = viewModel::onReflectionChange,
+                    placeholder = "A few words, or none",
+                    fill = filling,
                     modifier = Modifier
                         .fillMaxWidth()
                         .onFocusChanged { noteFocused = it.isFocused },
-                    placeholder = "A few words, or none",
-                    minLines = 2,
                 )
 
                 Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))

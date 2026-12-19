@@ -2,11 +2,14 @@ package com.haoshield.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoshield.data.gong.GongRepository
 import com.haoshield.data.permission.ShieldPermissions
+import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ScanMode
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.domain.model.ShieldTokenKind
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.service.ShieldTokenStore
@@ -46,6 +49,25 @@ sealed interface HomeEvent {
     data class NavigateToScanner(val mode: ScanMode) : HomeEvent
 }
 
+/**
+ * Something the practice path started that the quiet path can no longer see, and so must still
+ * be able to stop. One line, and a way to end it. Schedules that are off need no door.
+ */
+sealed interface StillGoing {
+    val sentence: String
+    val action: String
+
+    data object Practice : StillGoing {
+        override val sentence = "A practice is still going."
+        override val action = "End"
+    }
+
+    data object Gong : StillGoing {
+        override val sentence = "A gong is still going."
+        override val action = "End"
+    }
+}
+
 private data class LocalHomeState(
     val awaiting: Boolean = false,
     val isStarting: Boolean = false,
@@ -60,6 +82,8 @@ class HomeViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     shieldTokenStore: ShieldTokenStore,
     private val startRequests: ProtectedTimeStartRequests,
+    private val practiceSessionController: PracticeSessionController,
+    private val gongRepository: GongRepository,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(LocalHomeState())
@@ -92,6 +116,30 @@ class HomeViewModel @Inject constructor(
         )
     }
 
+    /** Read and Practise. Existing installs resolve to the practice path until they choose otherwise. */
+    val showsPractice: StateFlow<Boolean> = combine(
+        settingsRepository.observeWayIn(),
+        settingsRepository.observeHasSeenIntro(),
+    ) { stored, seen ->
+        WayIn.resolve(stored, seen)?.opensPractice == true
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val stillGoing: StateFlow<List<StillGoing>> = combine(
+        showsPractice,
+        practiceSessionController.state,
+        gongRepository.observeSchedules(),
+        gongRepository.observeExtraSitting(),
+    ) { practice, session, schedules, extra ->
+        if (practice) {
+            emptyList()
+        } else {
+            buildList {
+                if (session != null && !session.finished) add(StillGoing.Practice)
+                if (extra != null || schedules.any { it.enabled }) add(StillGoing.Gong)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val uiState: StateFlow<HomeUiState> = stateSource.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -104,6 +152,21 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             startRequests.isPending.filter { it }.collect {
                 if (startRequests.consume()) beginFromOutside()
+            }
+        }
+    }
+
+    /** Silences a practice or a gong that would otherwise keep going with no screen left to stop it. */
+    fun endStillGoing(item: StillGoing) {
+        viewModelScope.launch {
+            when (item) {
+                StillGoing.Practice -> practiceSessionController.end()
+                StillGoing.Gong -> {
+                    gongRepository.stopExtraSitting()
+                    gongRepository.observeSchedules().first()
+                        .filter { it.enabled }
+                        .forEach { gongRepository.save(it.copy(enabled = false)) }
+                }
             }
         }
     }

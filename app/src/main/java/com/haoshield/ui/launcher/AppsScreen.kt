@@ -36,6 +36,7 @@ import com.haoshield.ui.theme.HaoTheme
 @Composable
 fun AppsScreen(
     onNavigateBack: () -> Unit,
+    onPassBoundary: (String) -> Unit,
     viewModel: AppsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -63,13 +64,13 @@ fun AppsScreen(
         )
 
         LazyColumn(modifier = Modifier.weight(1f)) {
-            if (uiState.loaded && uiState.apps.isEmpty()) {
+            if (uiState.loaded && uiState.apps.isEmpty() && uiState.rested.isEmpty()) {
                 item {
                     Text(
-                        text = if (uiState.query.isBlank()) {
-                            "No apps to show."
-                        } else {
-                            "No app called “${uiState.query.trim()}”."
+                        text = when {
+                            uiState.someAreResting -> "Some apps are resting."
+                            uiState.query.isBlank() -> "No apps to show."
+                            else -> "No app called “${uiState.query.trim()}”."
                         },
                         style = HaoTheme.type.caption,
                         color = HaoTheme.colors.inkSoft,
@@ -83,6 +84,32 @@ fun AppsScreen(
                     onOpen = { viewModel.onOpen(app) },
                     onOpenDetails = { viewModel.onOpenDetails(app) },
                 )
+            }
+            // Rested apps leave the ordinary list. The line at the foot holds them, and opening
+            // one is the same written sentence as the boundary. Search does not list them while
+            // the line is closed.
+            if (uiState.rested.isNotEmpty() || uiState.someAreResting) {
+                item(key = "rested") {
+                    TextButton(
+                        onClick = viewModel::onToggleRested,
+                        modifier = Modifier.padding(top = HaoTheme.spacing.lg),
+                    ) {
+                        Text(
+                            text = "Rested",
+                            style = HaoTheme.type.caption,
+                            color = HaoTheme.colors.inkFaint,
+                        )
+                    }
+                }
+                if (uiState.restedOpen) {
+                    items(uiState.rested, key = { "rested-${it.key}" }) { app ->
+                        AppRow(
+                            app = app,
+                            onOpen = { onPassBoundary(app.packageName) },
+                            onOpenDetails = { viewModel.onOpenDetails(app) },
+                        )
+                    }
+                }
             }
             // Always within reach from the home screen itself: the way back to another launcher.
             if (isHomeScreen && uiState.query.isBlank()) {

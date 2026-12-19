@@ -1,6 +1,10 @@
 # Three ways in
 
-December 2026. Three proposals, none of them built. The first is a choice at the door, so the
+The choice at the door, the encouragement line on Reflections, and rested apps on the home
+screen are in the app. Favourites and the quiet gong line are still later. What follows is
+the account of how they were meant to feel.
+
+December 2026. Three proposals. The first is a choice at the door, so the
 practice tools are offered to the people they are for. The second is a quiet line of
 encouragement for reading and sitting, kept too small to become a score. The third is where the
 optional home screen can go once it is more than a list of names.

@@ -16,8 +16,6 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 
 /** Schedules as the screens see them: every change is saved and the next alarm set again. */
 @Singleton
@@ -27,10 +25,12 @@ class GongRepository @Inject constructor(
     private val scheduler: GongAlarmScheduler,
     private val player: GongSoundPlayer,
 ) {
-    fun observeSchedules(): Flow<List<GongSchedule>> = flow {
-        seedPresets()
-        emitAll(store.observeSchedules())
-    }
+    /**
+     * Schedules already on the phone. Seeding is not done here: *Sending righteous thoughts* is
+     * written when the practice path is chosen, and on a launch that is already on that path,
+     * never merely because something is listening.
+     */
+    fun observeSchedules(): Flow<List<GongSchedule>> = store.observeSchedules()
 
     suspend fun seedPresets() {
         store.seedPresetsOnce {

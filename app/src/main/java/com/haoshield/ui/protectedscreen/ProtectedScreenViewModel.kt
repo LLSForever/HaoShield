@@ -6,6 +6,7 @@ import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.domain.model.SessionEndMethod
 import com.haoshield.domain.model.SessionEndResult
 import com.haoshield.domain.model.ShieldTokenKind
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.reader.ReadingIntention
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SessionManager
@@ -82,8 +83,15 @@ class ProtectedScreenViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.setSessionIntention(draft)
             _uiState.update { it.copy(canSetIntention = false) }
-            // Time set aside for reading or Fa study opens the books straight away.
-            if (ReadingIntention.matches(draft)) _events.send(ProtectedScreenEvent.OpenReader)
+            // Time set aside for reading opens the books, and only on the practice path.
+            // The quiet path and the learn-more path have no reader to open.
+            val way = WayIn.resolve(
+                settingsRepository.observeWayIn().first(),
+                settingsRepository.observeHasSeenIntro().first(),
+            )
+            if (way?.opensPractice == true && ReadingIntention.matches(draft)) {
+                _events.send(ProtectedScreenEvent.OpenReader)
+            }
         }
     }
 

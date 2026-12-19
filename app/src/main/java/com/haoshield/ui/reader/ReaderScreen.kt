@@ -108,7 +108,8 @@ fun ReaderScreen(
     ReaderSystemBars(dark = dark, restoreDark = appDark)
     LifecycleResumeEffect(viewModel) {
         viewModel.syncSound()
-        onPauseOrDispose { }
+        viewModel.onReadingResumed()
+        onPauseOrDispose { viewModel.onReadingPaused() }
     }
 
     HaoTheme(dark = dark, colors = readerColors(settings.theme, systemDark)) {

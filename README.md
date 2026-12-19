@@ -45,9 +45,14 @@ The app's pulse is not a frame rate; it is a person at ease.
 
 真善忍 are not decoration. Each governs decisions that were made before they had names:
 
-- **真 — the app does not deceive.** No streaks, no manufactured urgency, no invented
-  numbers. Where the blocking can be slipped past, the copy says so plainly rather than
-  implying a wall that isn't there.
+- **真 — the app does not deceive.** No manufactured urgency, and no invented numbers.
+  On the practice path, Reflections may keep one quiet line about the last three or four
+  days of reading and of sitting, said in words — "three of the last four days", or
+  "one hour a day for three days". A missed day changes the sentence and stops. Nothing
+  asks you to repair it, and no longest run is kept. When a day leaves that window its
+  amount is let go; what remains is a single stroke, up, down, or steady, with no numeral
+  and no way to open one. Where the blocking can be slipped past, the copy says so plainly
+  rather than implying a wall that isn't there.
 - **善 — the boundary is kind.** It *rests* an app rather than forbidding it, it always
   offers a way through, and the journal keeps intentions rather than a tally of failures.
 - **忍 — the friction is the practice.** A written intention, a slow fade, a countdown
@@ -68,12 +73,12 @@ is part of the practice. (A software-only mode exists as a lighter way to begin.
 During a session, a blocked app can still be reached: passing the boundary costs one
 written sentence about why, and lasts fifteen minutes, after which the boundary quietly
 returns. Passing through is a renewal of intention, not a toll paid once. The sentence is
-kept in a journal against the app it was written for.
+kept in Reflections against the app it was written for.
 
-And the journal keeps a season, not an archive. Entries dim as they age and are let go
+And Reflections keeps a season, not an archive. Entries dim as they age and are let go
 after thirty days — visibly fading rather than silently disappearing — because a journal
 left to grow becomes a ledger to scroll and manage, which is the hoarding logic this app
-exists to resist.
+exists to resist. The encouragement line above the writing is not a tally of those entries.
 
 ## What the app refuses
 
@@ -87,8 +92,10 @@ exists to resist.
   you is sent. No accounts, no
   analytics, no cloud. The journal, your reading place, your practices and the saved
   copies live and die on the device.
-- **No scores.** Nothing is counted at you — no streaks, no graphs of your failures, no
-  gamified virtue. The session screen shows an incense sketch, not a stopwatch to win.
+- **No scores.** Nothing ranks you, against yourself or anyone else. The session screen
+  shows an incense sketch, not a stopwatch to win. The one exception is the line on
+  Reflections described above: recent days, in words, and then only a direction. It is
+  not a chart, a board, or a score.
 - **No shouting.** The visual language is loose hand-drawn ink lines on paper — sparse,
   tinted softly, at most one piece per screen. If a screen already feels calm, it does
   not get a picture. Art whispers; the 好 glyph anchors.

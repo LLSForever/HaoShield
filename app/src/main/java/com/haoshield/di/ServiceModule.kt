@@ -4,6 +4,7 @@ import com.haoshield.data.blocking.AndroidBlockedAppPresets
 import com.haoshield.data.blocking.StrictBlockingController
 import com.haoshield.data.local.BlockedAppsDataStore
 import com.haoshield.data.local.SessionPreferencesDataStore
+import com.haoshield.data.encouragement.EncouragementPreferences
 import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.local.ShieldPreferencesDataStore
 import com.haoshield.data.nfc.NfcManagerImpl
@@ -12,6 +13,7 @@ import com.haoshield.data.service.AppBlockingService
 import com.haoshield.data.service.SessionManagerImpl
 import com.haoshield.data.shield.ShieldScanHandlerImpl
 import com.haoshield.data.shield.ShieldTokenStoreImpl
+import com.haoshield.domain.encouragement.EncouragementStore
 import com.haoshield.domain.service.BlockedAppPresets
 import com.haoshield.domain.service.BlockedAppsStore
 import com.haoshield.domain.service.Clock
@@ -98,6 +100,12 @@ abstract class ServiceModule {
     abstract fun bindSettingsStore(
         impl: SettingsPreferencesDataStore,
     ): SettingsStore
+
+    @Binds
+    @Singleton
+    abstract fun bindEncouragementStore(
+        impl: EncouragementPreferences,
+    ): EncouragementStore
 
     @Binds
     @Singleton

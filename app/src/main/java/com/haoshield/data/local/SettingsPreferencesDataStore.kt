@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.service.SettingsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -158,10 +159,18 @@ class SettingsPreferencesDataStore @Inject constructor(
         dataStore.edit { preferences -> preferences[Keys.HAS_SEEN_INTRO] = seen }
     }
 
+    override fun observeWayIn(): Flow<WayIn?> =
+        dataStore.data.map { preferences -> WayIn.fromStored(preferences[Keys.WAY_IN]) }
+
+    override suspend fun setWayIn(way: WayIn) {
+        dataStore.edit { preferences -> preferences[Keys.WAY_IN] = way.name }
+    }
+
     private object Keys {
         val BLOCKING_MODE = stringPreferencesKey("blocking_mode")
         val THEME = stringPreferencesKey("theme_preference")
         val HAS_SEEN_INTRO = booleanPreferencesKey("has_seen_intro")
+        val WAY_IN = stringPreferencesKey("way_in")
         val AMBIENT_SOUND = booleanPreferencesKey("ambient_sound_enabled")
         val QUOTES = booleanPreferencesKey("quotes_enabled")
         val STRICT_BLOCKING = booleanPreferencesKey("strict_blocking_enabled")

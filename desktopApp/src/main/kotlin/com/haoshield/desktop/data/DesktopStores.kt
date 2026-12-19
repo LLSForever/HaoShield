@@ -4,6 +4,7 @@ import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.Session
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.domain.model.ThemePreference
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.service.BlockedAppsStore
 import com.haoshield.domain.service.SessionSnapshot
 import com.haoshield.domain.service.SessionStore
@@ -141,6 +142,11 @@ class DesktopSettingsStore(private val preferences: DesktopPreferences) : Settin
     override fun observeHasSeenIntro(): Flow<Boolean> = flag("has_seen_intro", default = false)
 
     override suspend fun setHasSeenIntro(seen: Boolean) = put("has_seen_intro", seen)
+
+    override fun observeWayIn(): Flow<WayIn?> =
+        preferences.observe("way_in").map { WayIn.fromStored(it) }
+
+    override suspend fun setWayIn(way: WayIn) = put("way_in", way.name)
 
     private fun flag(key: String, default: Boolean): Flow<Boolean> =
         preferences.observe(key).map { it?.toBooleanStrictOrNull() ?: default }

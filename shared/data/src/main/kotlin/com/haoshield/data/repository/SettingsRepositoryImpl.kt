@@ -2,6 +2,7 @@ package com.haoshield.data.repository
 
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SettingsStore
 import kotlinx.coroutines.flow.Flow
@@ -48,4 +49,10 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setHasSeenIntro(seen: Boolean) =
         settingsPreferencesDataStore.setHasSeenIntro(seen)
+
+    override fun observeWayIn(): Flow<WayIn?> =
+        settingsPreferencesDataStore.observeWayIn()
+
+    override suspend fun setWayIn(way: WayIn) =
+        settingsPreferencesDataStore.setWayIn(way)
 }
