@@ -1,5 +1,7 @@
 package com.haoshield.data.reader
 
+import com.haoshield.domain.reader.FalunDafaBooks
+import com.haoshield.domain.reader.HongYinBooks
 import com.haoshield.domain.reader.ReaderBlock.Kind
 import com.haoshield.domain.reader.ReaderLibrary
 import com.haoshield.domain.reader.sections
@@ -133,6 +135,162 @@ class BookPageParserTest {
         val signOff = blocks.takeLast(2)
         assertTrue(signOff.all { it.kind == Kind.PARAGRAPH && !it.startsSection })
         assertEquals("1", signOff.last().section)
+    }
+
+    @Test
+    fun `a poem page keeps the title, the lines, the break and the date`() {
+        val html = """
+            <html><body>
+            <p class="PoemTitle"><b>First Verse</b></p>
+            <p>The opening line of the poem.</p>
+            <p>Its second line, still in the stanza.</p>
+            <p>&nbsp;</p>
+            <p>A second stanza begins.</p>
+            <p>March 6, 1996</p>
+            <p class="PoemTitle"><b>Second Verse</b><a href="#_ftn1"><span>[1]</span></a></p>
+            <p>Only one line here.</p>
+            <div id="ftn1"><p class="MsoFootnoteText">[1] A note on the second verse.</p></div>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(html.toByteArray(), "https://en.falundafa.org/eng/book.htm#1", "First Verse")
+        assertEquals(Kind.CHAPTER_TITLE, blocks.first().kind)
+        assertEquals("First Verse", blocks.first().text)
+        assertEquals(listOf("The opening line of the poem.", "Its second line, still in the stanza."), verses(blocks).take(2))
+        assertTrue(blocks.any { it.kind == Kind.STANZA_BREAK })
+        assertEquals("March 6, 1996", blocks.last { it.kind == Kind.COLOPHON }.text)
+        assertTrue(blocks.none { it.text == "Second Verse" })
+
+        val second = parser.parse(html.toByteArray(), "https://en.falundafa.org/eng/book.htm#2", "Second Verse")
+        assertEquals("Second Verse[1]", second.first().text)
+        assertEquals("Only one line here.", verses(second).single())
+        assertEquals("[1] A note on the second verse.", second.last().text)
+        assertEquals(Kind.FOOTNOTE, second.last().kind)
+    }
+
+    @Test
+    fun `Chinese poems are taken one anchor at a time`() {
+        val html = """
+            <html><body>
+            <hr>
+            <table><tr><td>
+              <b><font size="4">第一首<a name="01"></a></font></b><br>
+              <br>
+              第一行<br>
+              第二行<br>
+              <br>
+              一九九六年三月六日
+            </td></tr></table>
+            <hr>
+            <table><tr><td>
+              <b><font size="4"><a name="02">第二首</a></font></b><br>
+              另一行
+            </td></tr></table>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(html.toByteArray(), "https://gb.falundafa.org/chigb/book.htm#2", "第二首")
+        assertEquals("第二首", blocks.first().text)
+        assertEquals(listOf("另一行"), verses(blocks))
+        assertTrue(blocks.none { it.text.contains("第一") })
+    }
+
+    @Test
+    fun `a scanned page keeps its pictures and drops the arrow buttons`() {
+        val html = """
+            <html><body>
+            <a href="up.htm"><img src="up.gif"></a>
+            <a href="next.htm"><img src="right.gif"></a>
+            <p align="center"><img src="images/page_001.png"></p>
+            <p align="center"><img src="images/page_002.png"></p>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(
+            html.toByteArray(),
+            "https://gb.falundafa.org/chigb/hy4/hy4-001.htm",
+            "1",
+        )
+        assertEquals(listOf(Kind.PICTURE, Kind.PICTURE), blocks.map { it.kind })
+        assertEquals(
+            listOf(
+                "https://gb.falundafa.org/chigb/hy4/images/page_001.png",
+                "https://gb.falundafa.org/chigb/hy4/images/page_002.png",
+            ),
+            blocks.map { it.text },
+        )
+    }
+
+    @Test
+    fun `a made PDF yields one poem per title, and the fragment picks which`() {
+        val bytes = twoPoemPdf()
+        val first = parser.parse(bytes, "https://en.falundafa.org/eng/pdf/sample.pdf#1", "First Poem")
+        assertEquals("First Poem", first.first().text)
+        assertEquals(Kind.CHAPTER_TITLE, first.first().kind)
+        assertTrue(verses(first).any { it == "A made up opening line." })
+        assertEquals("June 1, 2000", first.last { it.kind == Kind.COLOPHON }.text)
+        assertTrue(first.none { it.text == "Second Poem" })
+
+        val second = parser.parse(bytes, "https://en.falundafa.org/eng/pdf/sample.pdf#2", "Second Poem")
+        assertEquals("Second Poem", second.first().text)
+        assertTrue(verses(second).any { it == "Another made up line." })
+        assertTrue(second.none { it.text == "First Poem" })
+    }
+
+    @Test
+    fun `the published Hong Yin files open on the poem their contents name`() {
+        // These files are the site's own, used when this machine has them. CI does not.
+        val checks = listOf(
+            "/tmp/hy/hy1.pdf" to HongYinBooks.HongYin1English,
+            "/tmp/hy/pages/en-hy4.htm" to HongYinBooks.HongYin4English,
+            "/tmp/hy/pages/gb-hy1.htm" to HongYinBooks.HongYin1Chinese,
+        )
+        checks.forEach { (path, edition) ->
+            val file = java.io.File(path)
+            if (!file.isFile) return@forEach
+            val chapter = edition.chapters.first()
+            val blocks = parser.parse(file.readBytes(), chapter.url, chapter.title)
+            assertEquals(chapter.url, chapter.title, blocks.first().text)
+            assertEquals(Kind.CHAPTER_TITLE, blocks.first().kind)
+            assertTrue(blocks.none { it.text == edition.chapters[1].title })
+        }
+    }
+
+    private fun verses(blocks: List<com.haoshield.domain.reader.ReaderBlock>) =
+        blocks.filter { it.kind == Kind.VERSE }.map { it.text }
+
+    private fun twoPoemPdf(): ByteArray {
+        val document = org.apache.pdfbox.pdmodel.PDDocument()
+        fun page(title: String, line: String, date: String) {
+            val pdfPage = org.apache.pdfbox.pdmodel.PDPage()
+            document.addPage(pdfPage)
+            val stream = org.apache.pdfbox.pdmodel.PDPageContentStream(document, pdfPage)
+            stream.beginText()
+            stream.setFont(org.apache.pdfbox.pdmodel.font.PDType1Font.TIMES_BOLD, 16f)
+            stream.newLineAtOffset(72f, 700f)
+            stream.showText(title)
+            stream.setFont(org.apache.pdfbox.pdmodel.font.PDType1Font.TIMES_ROMAN, 12f)
+            stream.newLineAtOffset(0f, -40f)
+            stream.showText(line)
+            stream.newLineAtOffset(20f, -40f)
+            stream.showText(date)
+            stream.endText()
+            stream.close()
+        }
+        page("First Poem", "A made up opening line.", "June 1, 2000")
+        page("Second Poem", "Another made up line.", "June 2, 2000")
+        val out = java.io.ByteArrayOutputStream()
+        document.save(out)
+        document.close()
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `poems that share a file share one offline copy`() {
+        val edition = HongYinBooks.HongYin1English
+        val first = edition.chapters.first()
+        val last = edition.chapters.last()
+        assertEquals(ReaderDocuments.cacheId(edition, first), ReaderDocuments.cacheId(edition, last))
+        assertTrue(ReaderDocuments.cacheId(edition, first).startsWith("doc_"))
+        val lecture = FalunDafaBooks.ZhuanFalunEnglish.chapters.first()
+        assertEquals(lecture.id, ReaderDocuments.cacheId(FalunDafaBooks.ZhuanFalunEnglish, lecture))
     }
 
     @Test

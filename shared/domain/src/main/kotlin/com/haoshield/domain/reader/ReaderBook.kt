@@ -78,7 +78,7 @@ fun chaptersOf(baseUrl: String, vararg pages: Pair<String, String>): List<Reader
  */
 object ReaderLibrary {
 
-    private val presets: List<List<ReaderEdition>> = listOf(FalunDafaBooks.editions)
+    private val presets: List<List<ReaderEdition>> = listOf(FalunDafaBooks.editions, HongYinBooks.editions)
 
     val editions: List<ReaderEdition> = presets.flatten()
 

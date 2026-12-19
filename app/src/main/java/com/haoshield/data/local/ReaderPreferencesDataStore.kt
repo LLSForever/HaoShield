@@ -16,6 +16,7 @@ import com.haoshield.domain.reader.ReaderTheme
 import com.haoshield.domain.reader.ReadingPlace
 import com.haoshield.domain.reader.ReadingLanguageGuess
 import com.haoshield.domain.reader.ReadingLanguageStore
+import com.haoshield.domain.reader.ReadingPlaceCodec
 import com.haoshield.domain.reader.ReadingPlaceStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -70,11 +71,12 @@ class ReaderPreferencesDataStore @Inject constructor(
     }
 
     override fun observePlace(editionId: String): Flow<ReadingPlace?> =
-        dataStore.data.map { prefs -> prefs[placeKey(editionId)]?.let { decode(editionId, it) } }
-            .distinctUntilChanged()
+        dataStore.data.map { prefs ->
+            prefs[placeKey(editionId)]?.let { ReadingPlaceCodec.decode(editionId, it) }
+        }.distinctUntilChanged()
 
     override suspend fun savePlace(place: ReadingPlace) {
-        dataStore.edit { prefs -> prefs[placeKey(place.editionId)] = encode(place) }
+        dataStore.edit { prefs -> prefs[placeKey(place.editionId)] = ReadingPlaceCodec.encode(place) }
     }
 
     override fun observeLanguage(): Flow<ReaderLanguage> =
@@ -104,32 +106,7 @@ class ReaderPreferencesDataStore @Inject constructor(
 
     private fun placeKey(editionId: String) = stringPreferencesKey("$PLACE_PREFIX$editionId")
 
-    // One small record per edition: chapter, section, paragraph, fingerprint, offset, time.
-    private fun encode(place: ReadingPlace): String = listOf(
-        place.chapterId,
-        place.section.orEmpty(),
-        place.paragraphIndex.toString(),
-        place.fingerprint,
-        place.offsetFraction.toString(),
-        place.savedAtMillis.toString(),
-    ).joinToString(FIELD_SEPARATOR)
-
-    private fun decode(editionId: String, raw: String): ReadingPlace? {
-        val f = raw.split(FIELD_SEPARATOR)
-        if (f.size != 6) return null
-        return ReadingPlace(
-            editionId = editionId,
-            chapterId = f[0],
-            section = f[1].ifEmpty { null },
-            paragraphIndex = f[2].toIntOrNull() ?: return null,
-            fingerprint = f[3],
-            offsetFraction = f[4].toFloatOrNull()?.coerceIn(0f, 1f) ?: 0f,
-            savedAtMillis = f[5].toLongOrNull() ?: 0L,
-        )
-    }
-
     private companion object {
-        const val FIELD_SEPARATOR = "\u001F"
         const val PLACE_PREFIX = "place_"
         val LANGUAGE_KEY = stringPreferencesKey("reading_language")
     }

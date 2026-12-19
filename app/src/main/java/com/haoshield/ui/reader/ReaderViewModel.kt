@@ -1,5 +1,8 @@
 package com.haoshield.ui.reader
 
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +20,7 @@ import com.haoshield.domain.reader.ReaderSettings
 import com.haoshield.domain.reader.ReaderSettingsStore
 import com.haoshield.domain.reader.ReadingPlace
 import com.haoshield.domain.reader.ReadingPlaceStore
+import com.haoshield.domain.reader.movedFrom
 import com.haoshield.domain.service.Clock
 import com.haoshield.ui.navigation.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,6 +51,8 @@ data class ReaderUiState(
     val soundPlaying: Boolean? = null,
     /** The paragraph you'd reached when you last left the book, marked on the page. */
     val markedBlockIndex: Int? = null,
+    /** Scanned pages of a Hong Yin volume that the site publishes as pictures. */
+    val pictures: List<ImageBitmap> = emptyList(),
 )
 
 @HiltViewModel
@@ -172,34 +178,29 @@ class ReaderViewModel @Inject constructor(
             offsetFraction = offsetFraction.coerceIn(0f, 1f),
             savedAtMillis = clock.nowMillis(),
         )
-        if (place.copy(savedAtMillis = 0) == lastPlace?.copy(savedAtMillis = 0)) return
+        if (!place.movedFrom(lastPlace)) return
         lastPlace = place
-        viewModelScope.launch { placeStore.savePlace(place) }
+        // The screen's own scope is cancelled as you leave. The write has to outlive that,
+        // or the place you just turned to is lost when the app closes.
+        appScope.launch { placeStore.savePlace(place) }
     }
 
     private fun open(chapter: ReaderChapter, place: ReadingPlace?, blockIndex: Int = 0) {
         loadJob?.cancel()
         _state.update {
-            it.copy(chapter = chapter, blocks = emptyList(), loading = true, unavailable = false, scrollTarget = null)
+            it.copy(
+                chapter = chapter,
+                blocks = emptyList(),
+                pictures = emptyList(),
+                loading = true,
+                unavailable = false,
+                scrollTarget = null,
+            )
         }
         loadJob = viewModelScope.launch {
             when (val load = repository.loadChapter(edition, chapter)) {
                 ChapterLoad.Unavailable -> _state.update { it.copy(loading = false, unavailable = true) }
-                is ChapterLoad.Ready -> {
-                    val blocks = load.blocks
-                    val index = place?.let { PlaceResolver.resolve(it, blocks) }
-                        ?: blockIndex.coerceIn(0, (blocks.size - 1).coerceAtLeast(0))
-                    _state.update {
-                        it.copy(
-                            blocks = blocks,
-                            loading = false,
-                            scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++),
-                            markedBlockIndex = markFor(chapter, blocks),
-                        )
-                    }
-                    if (blocks.isNotEmpty()) onPositionSettled(index, place?.offsetFraction ?: 0f)
-                    if (load.fromOfflineCopy) refreshInBackground(chapter)
-                }
+                is ChapterLoad.Ready -> show(chapter, load, place, blockIndex)
             }
         }
     }
@@ -211,16 +212,35 @@ class ReaderViewModel @Inject constructor(
     private suspend fun refreshInBackground(chapter: ReaderChapter) {
         val fresh = repository.refreshIfStale(edition, chapter, clock.nowMillis()) ?: return
         if (_state.value.chapter?.id != chapter.id) return
+        // The place just saved wins. A newer copy of the text is shown at that same spot,
+        // never back at a page the site happened to cache.
         val place = lastPlace?.takeIf { it.chapterId == chapter.id }
-        val index = place?.let { PlaceResolver.resolve(it, fresh) } ?: 0
+        show(chapter, fresh, place, blockIndex = 0)
+    }
+
+    private fun show(chapter: ReaderChapter, load: ChapterLoad.Ready, place: ReadingPlace?, blockIndex: Int) {
+        val blocks = load.blocks
+        val index = place?.let { PlaceResolver.resolve(it, blocks) }
+            ?: blockIndex.coerceIn(0, (blocks.size - 1).coerceAtLeast(0))
         _state.update {
             it.copy(
-                blocks = fresh,
+                blocks = blocks,
+                pictures = decodePictures(load.pictures),
+                loading = false,
                 scrollTarget = ScrollTarget(index, place?.offsetFraction ?: 0f, nextToken++),
-                markedBlockIndex = markFor(chapter, fresh),
+                markedBlockIndex = markFor(chapter, blocks),
             )
         }
+        if (blocks.isNotEmpty()) onPositionSettled(index, place?.offsetFraction ?: 0f)
+        if (load.fromOfflineCopy) {
+            viewModelScope.launch { refreshInBackground(chapter) }
+        }
     }
+
+    private fun decodePictures(pictures: List<ByteArray>): List<ImageBitmap> =
+        pictures.mapNotNull { bytes ->
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }
 
     /** The resume paragraph in this chapter, if it has one past the chapter's opening line. */
     private fun markFor(chapter: ReaderChapter, blocks: List<ReaderBlock>): Int? {

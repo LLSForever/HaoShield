@@ -33,7 +33,10 @@ class BookPageParser @Inject constructor() {
      *   itself begins.
      */
     fun parse(bytes: ByteArray, baseUri: String, chapterTitle: String): List<ReaderBlock> {
-        val document = Jsoup.parse(ByteArrayInputStream(bytes), null, baseUri)
+        if (ReaderDocuments.isPdf(bytes)) return PoemPages.fromPdf(bytes, baseUri, chapterTitle)
+        val source = baseUri.substringBefore('#')
+        val document = Jsoup.parse(ByteArrayInputStream(bytes), null, source)
+        PoemPages.fromHtml(document, baseUri, chapterTitle)?.let { return it }
         return parse(document.body(), chapterTitle)
     }
 
