@@ -153,6 +153,11 @@ class ReaderViewModel @Inject constructor(
         edition.next(current.id)?.let { openChapter(it) }
     }
 
+    fun openPreviousChapter() {
+        val current = _state.value.chapter ?: return
+        edition.previous(current.id)?.let { openChapter(it) }
+    }
+
     fun retry() {
         val chapter = _state.value.chapter ?: edition.chapters.first()
         open(chapter, lastPlace?.takeIf { it.chapterId == chapter.id })

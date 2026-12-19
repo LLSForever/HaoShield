@@ -29,6 +29,18 @@ class ReaderLibraryTest {
     }
 
     @Test
+    fun `every edition can turn to the previous and next chapter, and stops at the ends`() {
+        ReaderLibrary.editions.forEach { edition ->
+            val first = edition.chapters.first()
+            val last = edition.chapters.last()
+            assertEquals(edition.id, null, edition.previous(first.id))
+            assertEquals(edition.id, edition.chapters[1], edition.next(first.id))
+            assertEquals(edition.id, edition.chapters[edition.chapters.lastIndex - 1], edition.previous(last.id))
+            assertEquals(edition.id, null, edition.next(last.id))
+        }
+    }
+
+    @Test
     fun `Essentials has all eighty articles in both editions, in the site's order`() {
         listOf(FalunDafaBooks.EssentialsEnglish, FalunDafaBooks.EssentialsChinese).forEach { edition ->
             assertEquals(80, edition.chapters.size)

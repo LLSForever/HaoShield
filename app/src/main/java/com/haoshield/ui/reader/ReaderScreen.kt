@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -142,12 +141,12 @@ fun ReaderScreen(
                     styles = styles,
                     settings = settings,
                     listState = listState,
+                    previousChapterTitle = state.chapter?.let { state.edition.previous(it.id) }?.title,
                     nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
                     language = state.edition.language,
                     markedBlockIndex = state.markedBlockIndex,
+                    onPreviousChapter = viewModel::openPreviousChapter,
                     onNextChapter = viewModel::openNextChapter,
-                    onOpenContents = viewModel::showContents,
-                    controlsVisible = controlsVisible,
                     onTap = { controlsVisible = !controlsVisible },
                 )
             }
@@ -203,7 +202,7 @@ fun ReaderScreen(
             ) {
                 val currentSection by remember(state.blocks) {
                     derivedStateOf {
-                        state.blocks.getOrNull((listState.firstVisibleItemIndex - LIST_OFFSET).coerceAtLeast(0))?.section
+                        state.blocks.getOrNull(listState.firstVisibleItemIndex)?.section
                     }
                 }
                 ReaderContents(
@@ -233,12 +232,12 @@ private fun ChapterText(
     styles: ReaderTextStyles,
     settings: ReaderSettings,
     listState: LazyListState,
+    previousChapterTitle: String?,
     nextChapterTitle: String?,
     language: ReaderLanguage,
     markedBlockIndex: Int?,
+    onPreviousChapter: () -> Unit,
     onNextChapter: () -> Unit,
-    onOpenContents: () -> Unit,
-    controlsVisible: Boolean,
     onTap: () -> Unit,
 ) {
     val margin = readerMargin(settings.margin)
@@ -262,26 +261,6 @@ private fun ChapterText(
             bottom = bottom + HaoTheme.spacing.md,
         ),
     ) {
-        // The contents sit at the head of every chapter, where a reader looks for them.
-        // While the menu is open they move into the top bar with Back, and this slot
-        // keeps its height so the page does not jump.
-        item(key = "contents-top") {
-            Box(
-                modifier = Modifier
-                    .padding(bottom = HaoTheme.spacing.md)
-                    .heightIn(min = HEAD_CONTENTS_MIN_HEIGHT),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (!controlsVisible) {
-                    HaoTextLink(
-                        text = "Contents",
-                        onClick = onOpenContents,
-                        style = HaoTheme.type.caption,
-                        color = HaoTheme.colors.inkSoft,
-                    )
-                }
-            }
-        }
         itemsIndexed(blocks, key = { _, block -> block.index }) { _, block ->
             when (block.kind) {
                 ReaderBlock.Kind.CHAPTER_TITLE -> Text(
@@ -343,11 +322,12 @@ private fun ChapterText(
         }
         item(key = "end") {
             ChapterEnd(
+                previousTitle = previousChapterTitle,
                 nextTitle = nextChapterTitle,
                 language = language,
                 titleStyle = styles.chapterTitle,
+                onPrevious = onPreviousChapter,
                 onNext = onNextChapter,
-                onOpenContents = onOpenContents,
                 modifier = Modifier.padding(top = HaoTheme.spacing.xl),
             )
         }
@@ -359,12 +339,12 @@ private fun ChapterText(
 private fun ScrollToTarget(target: ScrollTarget?, listState: LazyListState) {
     LaunchedEffect(target?.token) {
         val t = target ?: return@LaunchedEffect
-        // At a chapter's start, show its head, Contents link included.
+        // At a chapter's start, show its head.
         if (t.blockIndex == 0 && t.offsetFraction == 0f) {
             listState.scrollToItem(0)
             return@LaunchedEffect
         }
-        val item = t.blockIndex + LIST_OFFSET
+        val item = t.blockIndex
         listState.scrollToItem(item)
         if (t.offsetFraction > 0f) {
             val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item }?.size ?: 0
@@ -387,11 +367,9 @@ private fun SavePlaceWhileReading(
     val save by rememberUpdatedState(onSettled)
     fun current(): Pair<Int, Float>? {
         if (blocks.isEmpty()) return null
-        val item = listState.firstVisibleItemIndex
-        if (item < LIST_OFFSET) return 0 to 0f
-        val index = item - LIST_OFFSET
+        val index = listState.firstVisibleItemIndex
         if (index !in blocks.indices) return null
-        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == item }?.size ?: 0
+        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
         val fraction = if (size > 0) listState.firstVisibleItemScrollOffset.toFloat() / size else 0f
         return index to fraction
     }
@@ -507,9 +485,5 @@ private fun Modifier.placeMark(marked: Boolean, margin: Dp, firstLineHeight: Tex
 private val MARK_WIDTH = 6.dp
 private val MARK_HEIGHT = 11.dp
 private val MARK_NOTCH = 3.dp
-private val HEAD_CONTENTS_MIN_HEIGHT = 44.dp
 
 private const val SAVE_DELAY_MS = 1_000L
-
-/** List items before the first block: the Contents link at the chapter's head. */
-private const val LIST_OFFSET = 1
