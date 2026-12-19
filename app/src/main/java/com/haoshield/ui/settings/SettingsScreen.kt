@@ -48,6 +48,7 @@ import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
 import com.haoshield.ui.language.LanguageSettingsSection
 import com.haoshield.ui.launcher.HomeScreenSettingsSection
+import com.haoshield.ui.onboarding.WayInRows
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
@@ -59,12 +60,14 @@ fun SettingsScreen(
     onNavigateToGuide: () -> Unit,
     onNavigateToPermissions: () -> Unit,
     onNavigateToIntro: () -> Unit,
+    onNavigateToWhatItIs: () -> Unit,
     onNavigateToBlockedApps: () -> Unit,
     onNavigateToWebsites: () -> Unit,
     onLeaveWithoutShield: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val way by viewModel.way.collectAsStateWithLifecycle()
     val doNotDisturb by viewModel.doNotDisturbSetting.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -224,8 +227,10 @@ fun SettingsScreen(
         HaoSectionLabel("WEBSITES", topDivider = true)
         LinkRow(title = "Websites in browsers", onClick = onNavigateToWebsites)
 
-        // --- LANGUAGE ---
-        LanguageSettingsSection()
+        // The language question orders the books, so only the practice path is asked.
+        if (way.opensPractice) {
+            LanguageSettingsSection()
+        }
 
         // --- APPEARANCE ---
         HaoSectionLabel("APPEARANCE", topDivider = true)
@@ -255,6 +260,13 @@ fun SettingsScreen(
         HaoSectionLabel("ABOUT", topDivider = true)
         LinkRow(title = "Make your Hǎo Shield", onClick = onNavigateToGuide)
         LinkRow(title = "Permissions", onClick = onNavigateToPermissions)
+
+        // The same three rows as the door. Replaying the introduction does not ask again.
+        HaoSectionLabel("HOW YOU USE IT", topDivider = true)
+        WayInRows(selected = way, onSelect = viewModel::onSelectWay)
+        if (!way.opensPractice) {
+            LinkRow(title = "What Falun Dafa is", onClick = onNavigateToWhatItIs)
+        }
         LinkRow(title = "Replay introduction", onClick = onNavigateToIntro)
 
         // The way out, drawn rather than written. It stands at the very foot of the page, unnamed

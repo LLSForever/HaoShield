@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.reader.ChapterLoad
 import com.haoshield.data.reader.ReaderRepository
+import com.haoshield.domain.di.ApplicationScope
+import com.haoshield.domain.encouragement.EncouragementStore
 import com.haoshield.domain.reader.PlaceFingerprint
 import com.haoshield.domain.reader.PlaceResolver
 import com.haoshield.domain.reader.ReaderBlock
@@ -18,6 +20,7 @@ import com.haoshield.domain.reader.ReadingPlaceStore
 import com.haoshield.domain.service.Clock
 import com.haoshield.ui.navigation.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +57,8 @@ class ReaderViewModel @Inject constructor(
     private val placeStore: ReadingPlaceStore,
     private val clock: Clock,
     private val sessionSound: SessionSound,
+    private val encouragement: EncouragementStore,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val openAtContents: Boolean = savedStateHandle.get<Boolean>(Route.Reader.ARG_CONTENTS) == true
@@ -68,6 +73,9 @@ class ReaderViewModel @Inject constructor(
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
     private var lastPlace: ReadingPlace? = null
+
+    /** When this opening of the book began, so leaving it can be kept as reading time. */
+    private var readingFrom: Long? = null
 
     /** Where you were when you last left the book; its paragraph keeps a small mark. */
     private var resumePlace: ReadingPlace? = null
@@ -100,6 +108,20 @@ class ReaderViewModel @Inject constructor(
         if (_state.value.soundPlaying == null) return
         val playing = sessionSound.toggle()
         _state.update { it.copy(soundPlaying = playing) }
+    }
+
+    /** The book is on screen. A glance under a second is not written down. */
+    fun onReadingResumed() {
+        if (readingFrom == null) readingFrom = clock.nowMillis()
+    }
+
+    fun onReadingPaused() {
+        val from = readingFrom ?: return
+        readingFrom = null
+        val elapsed = clock.nowMillis() - from
+        if (elapsed < 1_000L) return
+        val at = clock.nowMillis()
+        appScope.launch { encouragement.addReading(elapsed, at) }
     }
 
     fun syncSound() {

@@ -18,8 +18,12 @@ import com.haoshield.domain.Hao
 import com.haoshield.domain.model.EndedSessionSummary
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import com.haoshield.ui.components.GrowingNote
+import com.haoshield.ui.components.GrowingNoteField
 import com.haoshield.ui.components.HaoPrimaryButton
-import com.haoshield.ui.components.HaoTextField
 import com.haoshield.ui.components.HaoTextLink
 import com.haoshield.ui.protectedscreen.ProtectedTimeFormatter
 import com.haoshield.ui.theme.HaoTheme
@@ -41,6 +45,7 @@ fun ReflectionScreen(
     onDone: () -> Unit,
 ) {
     var written by remember { mutableStateOf("") }
+    val filling = GrowingNote.fillsThePage(written)
 
     Column(
         modifier = Modifier
@@ -49,35 +54,39 @@ fun ReflectionScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = Hao.GOOD.toString(),
-            style = HaoTheme.type.glyphMark,
-            color = HaoTheme.colors.inkSoft,
-        )
+        AnimatedVisibility(visible = !filling, enter = fadeIn(), exit = fadeOut()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = Hao.GOOD.toString(),
+                    style = HaoTheme.type.glyphMark,
+                    color = HaoTheme.colors.inkSoft,
+                )
 
-        Text(
-            text = ProtectedTimeFormatter.format(summary.durationMillis),
-            style = HaoTheme.type.clock,
-            color = HaoTheme.colors.ink,
-            modifier = Modifier.padding(top = HaoTheme.spacing.md),
-        )
+                Text(
+                    text = ProtectedTimeFormatter.format(summary.durationMillis),
+                    style = HaoTheme.type.clock,
+                    color = HaoTheme.colors.ink,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.md),
+                )
 
-        Text(
-            text = summary.intention?.let { "You set this time aside to $it." }
-                ?: "That time is yours.",
-            style = HaoTheme.type.voice,
-            color = HaoTheme.colors.inkSoft,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = HaoTheme.spacing.lg),
-        )
+                Text(
+                    text = summary.intention?.let { "You set this time aside to $it." }
+                        ?: "That time is yours.",
+                    style = HaoTheme.type.voice,
+                    color = HaoTheme.colors.inkSoft,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = HaoTheme.spacing.lg),
+                )
+            }
+        }
 
-        HaoTextField(
+        GrowingNoteField(
             value = written,
             onValueChange = { written = it },
-            placeholder = "What do you make of it?",
-            minLines = 3,
+            placeholder = "A few words, or none",
+            fill = filling,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = HaoTheme.spacing.xl),

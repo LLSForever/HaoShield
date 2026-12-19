@@ -24,12 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.first
+import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.data.qr.ShieldQr
 import com.haoshield.domain.model.ScanMode
 import com.haoshield.domain.model.ShieldScanResult
 import com.haoshield.domain.model.ShieldToken
 import com.haoshield.domain.model.ShieldTokenKind
 import com.haoshield.domain.model.ThemePreference
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.NfcManager
 import com.haoshield.domain.service.ShieldScanHandler
@@ -58,6 +60,8 @@ abstract class HaoShieldActivity : ComponentActivity() {
     @Inject lateinit var settingsRepository: SettingsRepository
 
     @Inject lateinit var protectedTimeStartRequests: ProtectedTimeStartRequests
+
+    @Inject lateinit var practiceSessionController: PracticeSessionController
 
     // Set when the blocking overlay asks us to open the unblock screen for a specific app.
     private val pendingUnblockPackage = mutableStateOf<String?>(null)
@@ -115,20 +119,23 @@ abstract class HaoShieldActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalHomeScreen provides isHomeScreen) {
             HaoTheme(dark = dark) {
-                // Resolve the first-run flag before choosing a start destination. Until it loads we
-                // render nothing but the paper ground — indistinguishable from the launch frame.
-                val hasSeenIntro by produceState<Boolean?>(initialValue = null) {
-                    value = settingsRepository.observeHasSeenIntro().first()
+                // Resolve the door before choosing a start destination. Until it loads we render
+                // nothing but the paper ground — indistinguishable from the launch frame.
+                val door by produceState<Door?>(initialValue = null) {
+                    value = Door(
+                        seen = settingsRepository.observeHasSeenIntro().first(),
+                        way = settingsRepository.observeWayIn().first(),
+                    )
                 }
 
-                hasSeenIntro?.let { seen ->
+                door?.let { (seen, way) ->
                 val navController = rememberNavController()
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     HaoShieldNavHost(
                         navController = navController,
-                        startDestination = if (seen) Route.Home.path else Route.Intro.path,
+                        startDestination = startFor(seen, way),
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,
@@ -233,13 +240,17 @@ abstract class HaoShieldActivity : ComponentActivity() {
                     }
                 }
 
-                // Tapping the practice's notification returns to the practice under way.
+                // Tapping the practice's notification returns to the practice under way, so it can
+                // be ended. If none is under way, there is nothing to open.
                 val openPractice = pendingOpenPractice.value
                 LaunchedEffect(openPractice) {
                     if (openPractice) {
-                        navController.navigate(Route.PracticeSession.path) {
-                            popUpTo(Route.Home.path) { inclusive = false }
-                            launchSingleTop = true
+                        val underway = practiceSessionController.state.value?.finished == false
+                        if (underway) {
+                            navController.navigate(Route.PracticeSession.path) {
+                                popUpTo(Route.Home.path) { inclusive = false }
+                                launchSingleTop = true
+                            }
                         }
                         pendingOpenPractice.value = false
                     }
@@ -284,4 +295,14 @@ abstract class HaoShieldActivity : ComponentActivity() {
         nfcManager.disableForegroundReader(this)
         super.onPause()
     }
+}
+
+private data class Door(val seen: Boolean, val way: WayIn?)
+
+private fun startFor(seen: Boolean, way: WayIn?): String = when {
+    seen -> Route.Home.path
+    way == WayIn.PRACTISE -> Route.ReadingLanguage.path
+    way == WayIn.LEARN -> Route.WhatFalunDafaIs.createRoute(onboarding = true)
+    way == WayIn.QUIET -> Route.GettingStarted.path
+    else -> Route.Intro.path
 }

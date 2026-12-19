@@ -6,6 +6,22 @@ import com.haoshield.domain.model.ScanMode
 sealed class Route(val path: String) {
     data object Intro : Route("intro")
 
+    /** The choice after the five pages. Not shown again when the introduction is replayed. */
+    data object WayIn : Route("way_in")
+
+    /** Which language's books come first. Only the practice path. */
+    data object ReadingLanguage : Route("reading_language")
+
+    /**
+     * What Falun Dafa is. During onboarding the primary button continues into the Shield;
+     * from Settings it simply closes.
+     */
+    data object WhatFalunDafaIs : Route("what_falun_dafa_is?onboarding={onboarding}") {
+        const val ARG_ONBOARDING = "onboarding"
+
+        fun createRoute(onboarding: Boolean): String = "what_falun_dafa_is?onboarding=$onboarding"
+    }
+
     data object GettingStarted : Route("getting_started")
 
     data object Home : Route("home")

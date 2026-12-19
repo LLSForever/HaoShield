@@ -7,11 +7,14 @@ import com.haoshield.data.gong.GongRepository
 import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.data.service.SessionNotificationService
 import com.haoshield.domain.di.ApplicationScope
+import com.haoshield.domain.model.WayIn
+import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SessionManager
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -29,6 +32,8 @@ class HaoShieldApplication : Application() {
     @Inject lateinit var gongRepository: GongRepository
 
     @Inject lateinit var gongAlarmScheduler: GongAlarmScheduler
+
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     @Inject lateinit var practiceSessionController: PracticeSessionController
 
@@ -54,8 +59,11 @@ class HaoShieldApplication : Application() {
 
         // The gong's next alarm, set again on every launch: a force-stop or a restore clears
         // alarms without telling the app, and opening the app is the moment to put that right.
+        // The first-run preset waits until the practice path is actually chosen.
         applicationScope.launch {
-            gongRepository.seedPresets()
+            val seen = settingsRepository.observeHasSeenIntro().first()
+            val way = WayIn.resolve(settingsRepository.observeWayIn().first(), seen)
+            if (way?.opensPractice == true) gongRepository.seedPresets()
             gongAlarmScheduler.reschedule()
         }
 

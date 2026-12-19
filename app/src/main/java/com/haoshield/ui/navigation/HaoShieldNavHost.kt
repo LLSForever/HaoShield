@@ -17,10 +17,14 @@ import com.haoshield.ui.blockedapps.BlockedAppsScreen
 import com.haoshield.ui.gong.GongEditorScreen
 import com.haoshield.ui.gong.GongListScreen
 import com.haoshield.ui.gong.GongTimerScreen
+import com.haoshield.domain.model.WayIn
 import com.haoshield.ui.guide.MakeShieldGuideScreen
 import com.haoshield.ui.home.HomeScreen
 import com.haoshield.ui.intro.IntroScreen
 import com.haoshield.ui.onboarding.GettingStartedScreen
+import com.haoshield.ui.onboarding.ReadingLanguageScreen
+import com.haoshield.ui.onboarding.WayInScreen
+import com.haoshield.ui.onboarding.WhatFalunDafaScreen
 import com.haoshield.ui.journal.JournalScreen
 import com.haoshield.ui.journal.UnblockAppScreen
 import com.haoshield.ui.launcher.AppsScreen
@@ -55,14 +59,49 @@ fun HaoShieldNavHost(
             IntroScreen(
                 onFinished = {
                     if (navController.previousBackStackEntry != null) {
-                        // Replayed from Settings — just return.
+                        // Replayed from Settings. The choice is a separate row, on purpose.
                         navController.popBackStack()
                     } else {
-                        // First run — bridge the philosophy to the practice.
-                        navController.navigate(Route.GettingStarted.path) {
-                            popUpTo(Route.Intro.path) { inclusive = true }
-                        }
+                        navController.navigate(Route.WayIn.path)
                     }
+                },
+            )
+        }
+        composable(Route.WayIn.path) {
+            WayInScreen(
+                onChosen = { way ->
+                    navController.navigate(nextAfterChoice(way))
+                },
+            )
+        }
+        composable(Route.ReadingLanguage.path) {
+            ReadingLanguageScreen(
+                onContinue = { navController.navigate(Route.GettingStarted.path) },
+                onBack = { if (!navController.popBackStack()) navController.navigate(Route.WayIn.path) },
+            )
+        }
+        composable(
+            route = Route.WhatFalunDafaIs.path,
+            arguments = listOf(
+                navArgument(Route.WhatFalunDafaIs.ARG_ONBOARDING) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
+        ) { entry ->
+            val onboarding = entry.arguments
+                ?.getBoolean(Route.WhatFalunDafaIs.ARG_ONBOARDING) == true
+            WhatFalunDafaScreen(
+                onboarding = onboarding,
+                onContinue = {
+                    if (onboarding) {
+                        navController.navigate(Route.GettingStarted.path)
+                    } else {
+                        navController.popBackStack()
+                    }
+                },
+                onBack = {
+                    if (!navController.popBackStack()) navController.navigate(Route.WayIn.path)
                 },
             )
         }
@@ -70,16 +109,11 @@ fun HaoShieldNavHost(
             GettingStartedScreen(
                 onMakeShield = {
                     // Land on Home first so the guide's back returns there, then open the guide.
-                    navController.navigate(Route.Home.path) {
-                        popUpTo(Route.GettingStarted.path) { inclusive = true }
-                    }
+                    navController.leaveOnboarding()
                     navController.navigate(Route.Guide.path)
                 },
-                onBeginLightly = {
-                    navController.navigate(Route.Home.path) {
-                        popUpTo(Route.GettingStarted.path) { inclusive = true }
-                    }
-                },
+                onBeginLightly = { navController.leaveOnboarding() },
+                onBack = { if (!navController.popBackStack()) navController.navigate(Route.WayIn.path) },
             )
         }
         composable(Route.Home.path) {
@@ -110,6 +144,9 @@ fun HaoShieldNavHost(
                 onNavigateToGuide = { navController.navigate(Route.Guide.path) },
                 onNavigateToPermissions = { navController.navigate(Route.Permissions.path) },
                 onNavigateToIntro = { navController.navigate(Route.Intro.path) },
+                onNavigateToWhatItIs = {
+                    navController.navigate(Route.WhatFalunDafaIs.createRoute(onboarding = false))
+                },
                 onNavigateToBlockedApps = { navController.navigate(Route.BlockedApps.path) },
                 onNavigateToWebsites = { navController.navigate(Route.Websites.path) },
                 // The door reuses the session's own without-your-Shield flow rather than a
@@ -250,7 +287,12 @@ fun HaoShieldNavHost(
             )
         }
         composable(Route.Apps.path) {
-            AppsScreen(onNavigateBack = { navController.popBackStack() })
+            AppsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onPassBoundary = { packageName ->
+                    navController.navigate(Route.Unblock.createRoute(packageName))
+                },
+            )
         }
         composable(Route.ReaderLibrary.path) {
             ReaderLibraryScreen(
@@ -326,5 +368,20 @@ fun HaoShieldNavHost(
                 onCancel = { navController.popBackStack() },
             )
         }
+    }
+}
+
+/** Where the choice leads. Every path still arrives at "Two ways to begin". */
+private fun nextAfterChoice(way: WayIn): String = when (way) {
+    WayIn.PRACTISE -> Route.ReadingLanguage.path
+    WayIn.LEARN -> Route.WhatFalunDafaIs.createRoute(onboarding = true)
+    WayIn.QUIET -> Route.GettingStarted.path
+}
+
+/** Home replaces the whole door, whichever step the door began on. */
+private fun NavHostController.leaveOnboarding() {
+    navigate(Route.Home.path) {
+        popUpTo(graph.startDestinationId) { inclusive = true }
+        launchSingleTop = true
     }
 }

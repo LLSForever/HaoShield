@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
+import com.haoshield.domain.model.NoteWriting
 import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.usecase.SaveJournalEntryUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,7 +53,7 @@ class ReflectionViewModel @Inject constructor(
     }
 
     fun onReflectionChange(text: String) {
-        if (text.length > REFLECTION_MAX_LENGTH) return
+        if (text.length > NoteWriting.MAX_CHARS) return
         _uiState.update { it.copy(reflectionText = text) }
     }
 
@@ -81,9 +82,5 @@ class ReflectionViewModel @Inject constructor(
             sessionManager.clearLastEndedSession()
             _events.send(Unit)
         }
-    }
-
-    private companion object {
-        const val REFLECTION_MAX_LENGTH = 240
     }
 }

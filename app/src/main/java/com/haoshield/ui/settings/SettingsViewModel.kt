@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.haoshield.data.blocking.StrictBlockingController
 import com.haoshield.data.focus.DoNotDisturbPreferences
 import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
+import com.haoshield.data.gong.GongRepository
 import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.root.RootShell
 import com.haoshield.data.service.accessibility.AccessibilityButtonAction
@@ -12,6 +13,7 @@ import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.domain.model.ShieldTokenKind
 import com.haoshield.domain.model.ThemePreference
+import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.BlockingRepository
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.SessionManager
@@ -70,6 +72,7 @@ class SettingsViewModel @Inject constructor(
     sessionManager: SessionManager,
     private val doNotDisturbPreferences: DoNotDisturbPreferences,
     private val doNotDisturb: ProtectedTimeDoNotDisturb,
+    private val gongRepository: GongRepository,
 ) : ViewModel() {
 
     private val doNotDisturbAccess = MutableStateFlow(doNotDisturb.isAccessGranted())
@@ -120,6 +123,23 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState(rootAvailable = rootAvailable),
     )
+
+    /** The path in force. An upgrade with no stored choice stays on the practice path. */
+    val way: StateFlow<WayIn> = combine(
+        settingsRepository.observeWayIn(),
+        settingsRepository.observeHasSeenIntro(),
+    ) { stored, seen ->
+        WayIn.resolve(stored, seen) ?: WayIn.PRACTISE
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WayIn.PRACTISE)
+
+    fun onSelectWay(way: WayIn) {
+        viewModelScope.launch {
+            settingsRepository.setWayIn(way)
+            // The first-run gong preset is written once, for the life of the install, and only
+            // once this path is chosen. Leaving and returning does not hand a deleted preset back.
+            if (way.opensPractice) gongRepository.seedPresets()
+        }
+    }
 
     fun onSelectMode(mode: BlockingMode) {
         viewModelScope.launch { settingsRepository.setBlockingMode(mode) }
