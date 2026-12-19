@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -242,8 +241,8 @@ private fun ChapterText(
             start = margin,
             end = margin,
             top = top + HaoTheme.spacing.xl,
-            // The turned page runs to the foot of the screen; without one, the page ends in air.
-            bottom = if (nextChapterTitle != null) 0.dp else bottom + HaoTheme.spacing.xxl,
+            // Just enough below the chapter's foot to clear the gesture bar, and no more.
+            bottom = bottom + HaoTheme.spacing.md,
         ),
     ) {
         // The contents sit at the head of every chapter, where a reader looks for them.
@@ -283,36 +282,16 @@ private fun ChapterText(
             }
         }
         item(key = "end") {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = HaoTheme.spacing.xxl)) {
-                HaoTextLink(
-                    text = "Contents",
-                    onClick = onOpenContents,
-                    style = HaoTheme.type.caption,
-                    color = HaoTheme.colors.inkSoft,
-                )
-                if (nextChapterTitle != null) {
-                    PageTurn(
-                        nextTitle = nextChapterTitle,
-                        language = language,
-                        titleStyle = styles.chapterTitle,
-                        textStart = 0.dp,
-                        onTurn = onNextChapter,
-                        modifier = Modifier
-                            .padding(top = HaoTheme.spacing.lg)
-                            .bleedRight(margin),
-                    )
-                }
-            }
+            ChapterEnd(
+                nextTitle = nextChapterTitle,
+                language = language,
+                titleStyle = styles.chapterTitle,
+                onNext = onNextChapter,
+                onOpenContents = onOpenContents,
+                modifier = Modifier.padding(top = HaoTheme.spacing.xl),
+            )
         }
     }
-}
-
-/** Widens an item past the page's right margin, so a drawing can run off the screen's edge. */
-private fun Modifier.bleedRight(margin: Dp): Modifier = layout { measurable, constraints ->
-    val extra = margin.roundToPx()
-    val width = constraints.maxWidth + extra
-    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
 }
 
 /** Moves the list to a saved place, then into the paragraph by the saved fraction. */
