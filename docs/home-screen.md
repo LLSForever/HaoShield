@@ -37,7 +37,8 @@ enables it and asks Android to choose it. The app list comes from Android's laun
 This is stage 1 of the plan. Protected time doesn't change the list yet: apps you rest are
 still caught by the boundary as they are today, which now sends you back to this home screen.
 Folding resting apps away during protected time, favourites, and quiet lines such as the next
-gong come in later stages.
+gong come in later stages. [Three ways in](three-ways-in.md) sets those stages out, along with
+the choice of what Home opens onto.
 
 ## Known limits
 
