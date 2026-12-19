@@ -24,7 +24,9 @@ import javax.inject.Inject
  * scripts, images (the navigation arrows and size buttons are images), and any site banner
  * before the chapter's own title.
  */
-class BookPageParser @Inject constructor() {
+class BookPageParser @Inject constructor(
+    private val pdfLines: PdfLineSource,
+) {
 
     /**
      * @param bytes the page as downloaded; its own `<meta charset>` decides the encoding, since
@@ -33,7 +35,7 @@ class BookPageParser @Inject constructor() {
      *   itself begins.
      */
     fun parse(bytes: ByteArray, baseUri: String, chapterTitle: String): List<ReaderBlock> {
-        if (ReaderDocuments.isPdf(bytes)) return PoemPages.fromPdf(bytes, baseUri, chapterTitle)
+        if (ReaderDocuments.isPdf(bytes)) return PoemPages.fromPdf(bytes, baseUri, chapterTitle, pdfLines)
         val source = baseUri.substringBefore('#')
         val document = Jsoup.parse(ByteArrayInputStream(bytes), null, source)
         PoemPages.fromHtml(document, baseUri, chapterTitle)?.let { return it }

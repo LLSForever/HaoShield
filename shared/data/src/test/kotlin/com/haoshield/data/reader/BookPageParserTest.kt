@@ -16,7 +16,7 @@ import org.junit.Test
  */
 class BookPageParserTest {
 
-    private val parser = BookPageParser()
+    private val parser = BookPageParser(PdfBoxLineSource())
 
     private val englishStyle = """
         <html><head><title>BOOK-The First Talk</title><script>var x = 1;</script></head>
@@ -291,6 +291,26 @@ class BookPageParserTest {
         assertTrue(ReaderDocuments.cacheId(edition, first).startsWith("doc_"))
         val lecture = FalunDafaBooks.ZhuanFalunEnglish.chapters.first()
         assertEquals(lecture.id, ReaderDocuments.cacheId(FalunDafaBooks.ZhuanFalunEnglish, lecture))
+    }
+
+    @Test
+    fun `a lecture whose later section is numbered 10 still shows its paragraphs`() {
+        // The Third Talk numbers a section "10". That used to be mistaken for a poem volume,
+        // and a page already saved on the phone was read the same way, so the body went blank.
+        val lecture = """
+            <html><body>
+            <p><b>The Third Talk</b></p>
+            <p><a name="1"></a><b>A Section</b></p>
+            <p>The first paragraph of the talk runs on for a while, as a lecture does.</p>
+            <p><a name="10"></a><b>A Later Section</b></p>
+            <p>The paragraph under the tenth section is still part of the talk.</p>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(lecture.toByteArray(), "https://en.falundafa.org/eng/zfl_2018_3.html", "The Third Talk")
+        assertEquals(Kind.CHAPTER_TITLE, blocks.first().kind)
+        assertTrue(blocks.any { it.kind == Kind.PARAGRAPH && it.text.startsWith("The first paragraph") })
+        assertTrue(blocks.any { it.kind == Kind.PARAGRAPH && it.text.startsWith("The paragraph under the tenth") })
+        assertEquals(listOf("A Section", "A Later Section"), blocks.sections().map { it.title })
     }
 
     @Test

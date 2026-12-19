@@ -17,8 +17,9 @@ dependencies {
     api(project(":shared:domain"))
     // Turns a book page from the site into paragraphs. Plain Java, MIT licence.
     implementation(libs.jsoup)
-    // Text of the Hong Yin PDFs the site's book reader opens. Text extraction only.
-    implementation(libs.pdfbox)
+    // PDFBox stays off the phone. Its desktop build refers to java.awt, and the tests
+    // are the only place that read a PDF on the JVM.
+    testImplementation(libs.pdfbox)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

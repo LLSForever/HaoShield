@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
@@ -73,7 +74,12 @@ class ReaderRepository @Inject constructor(
             val cached = cache.read(edition.id, ReaderDocuments.cacheId(edition, chapter))
             val bytes = cached?.bytes ?: fetchSource(edition, chapter)
             open(edition, chapter, bytes, fromOfflineCopy = cached != null)
-        } catch (e: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A page that cannot be read is offered again, rather than stopping the app.
+            ChapterLoad.Unavailable
+        } catch (e: LinkageError) {
             ChapterLoad.Unavailable
         }
     }
