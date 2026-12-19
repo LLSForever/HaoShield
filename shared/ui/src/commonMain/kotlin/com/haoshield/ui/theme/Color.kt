@@ -6,8 +6,12 @@ import androidx.compose.ui.graphics.Color
 /**
  * Hǎo Shield palette.
  *
- * Five colours. Resist adding a sixth — if a screen seems to need one,
- * it usually needs less on it instead.
+ * Five colours for the page itself. Resist adding a sixth for ordinary chrome —
+ * if a screen seems to need one, it usually needs less on it instead.
+ *
+ * [HaoColors.gold] is the one extra: a warm, understated accent reserved for the
+ * reading-direction stroke on Reflections. Soft muted gold on dusk paper, antique
+ * gold on light paper. Never a fill, never a second accent beside the seal.
  *
  * Do not reference the raw values below in composables; read them through
  * [HaoTheme.colors] so the whole app stays swappable from one place.
@@ -19,6 +23,7 @@ private val Ink         = Color(0xFF3E4A3D) // primary text, the 好 glyph
 private val InkSoft     = Color(0xFF7A8377) // secondary text, subtitles
 private val Stone       = Color(0xFFE5E0D6) // callout panels, dividers, inactive
 private val SealRed     = Color(0xFF8C4A3F) // single accent — at most once per screen
+private val GoldAntique = Color(0xFF8C7040) // antique warm gold, the reading stroke on paper
 
 // Dark ("dusk") palette. Not an inversion: the ground is a warm near-black with green
 // in it, and the ink is the same green lifted until it reads — lamplight on paper,
@@ -29,6 +34,7 @@ private val InkLifted    = Color(0xFFA8B5A5) // primary text, the 好 glyph
 private val InkLiftedSoft= Color(0xFF7C8A79) // secondary text, subtitles
 private val StoneDark    = Color(0xFF333A31) // callout panels, dividers, inactive
 private val SealRedLifted= Color(0xFFC0705C) // the accent, warmed so it carries on dusk
+private val GoldMuted    = Color(0xFFC9B07A) // soft muted warm gold, the reading stroke at dusk
 
 @Immutable
 data class HaoColors(
@@ -38,6 +44,7 @@ data class HaoColors(
     val inkSoft: Color,
     val stone: Color,
     val seal: Color,
+    val gold: Color,
 ) {
     /** Text/icon colour that reads correctly on [paper]. */
     val onPaper: Color get() = ink
@@ -56,6 +63,7 @@ val LightHaoColors = HaoColors(
     inkSoft = InkSoft,
     stone = Stone,
     seal = SealRed,
+    gold = GoldAntique,
 )
 
 /**
@@ -72,6 +80,7 @@ val DarkHaoColors = HaoColors(
     inkSoft = InkLiftedSoft,
     stone = StoneDark,
     seal = SealRedLifted,
+    gold = GoldMuted,
 )
 
 /**
@@ -87,4 +96,5 @@ val BlackHaoColors = HaoColors(
     inkSoft = Color(0xFF9EA39A),     // secondary text, page numbers, hints
     stone = Color(0xFF2A2E28),       // dividers and inactive marks, barely there
     seal = SealRedLifted,
+    gold = GoldMuted,
 )

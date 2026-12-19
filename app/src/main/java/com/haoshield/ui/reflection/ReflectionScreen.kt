@@ -34,11 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.haoshield.R
-import com.haoshield.ui.art.FullBleedArt
 import com.haoshield.ui.components.GrowingNote
 import com.haoshield.ui.components.GrowingNoteField
 import com.haoshield.ui.components.HaoPrimaryButton
@@ -58,7 +55,7 @@ fun ReflectionScreen(
 
     // The app draws edge to edge, so the window does not shrink for the keyboard.
     // Pad for it ourselves and let the page scroll, so the journal box and Done
-    // stay above the keyboard while the crane and heading scroll away.
+    // stay above the keyboard while the heading scrolls away.
     val noteArea = remember { BringIntoViewRequester() }
     var noteFocused by remember { mutableStateOf(false) }
     val keyboardOpen = WindowInsets.isImeVisible
@@ -84,19 +81,9 @@ fun ReflectionScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // The crane and the prompt give way as the note grows. It is the same field, not a
-            // second editor.
+            // The prompt gives way as the note grows. It is the same field, not a second editor.
             AnimatedVisibility(visible = !filling, enter = fadeIn(), exit = fadeOut()) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    FullBleedArt(
-                        drawable = R.drawable.ill_reflection_crane,
-                        tint = HaoTheme.colors.inkSoft,
-                        bleed = HaoTheme.spacing.xl,
-                        maxHeight = 260.dp,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
-                    )
-
                     Text(
                         text = "Your protected time is complete.",
                         style = HaoTheme.type.heading,
@@ -122,7 +109,7 @@ fun ReflectionScreen(
                         color = HaoTheme.colors.inkSoft,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))
+                    Spacer(modifier = Modifier.height(HaoTheme.spacing.xl))
                 }
             }
 

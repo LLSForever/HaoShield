@@ -344,11 +344,12 @@ The page may be renamed **Reflections**. That is the truer name for what a perso
 If it is renamed, the Home link takes the new name with it. Until that choice is made, the app
 and this document still say Journal for the screen as it exists (`JournalScreen`).
 
-On that page the encouragement is a quiet header, in caption ink, above the writing. It is not
-an entry, and it is not a second column beside the words. Free writing is what the page is for.
-The header is there only while it has something to say. Branches B and C have no reader and no
-practices, so they have no header: the page is the writing alone. Windows has neither yet. Home,
-Read, and Practise do not grow a copy of the line.
+On that page the encouragement is a quiet hairline band, in caption ink, under the heading. It
+is not an entry, and it is not a second column beside the words. Writing belongs during
+protected time and when a time ends, not on this page. The band is there only while it has
+something to say. Branches B and C have no reader and no practices, so they have no band: the
+page is the season alone. Windows has neither yet. Home, Read, and Practise do not grow a copy
+of the line.
 
 ### Writing
 
@@ -382,9 +383,9 @@ window.
 - When a day slips out of that window, it leaves the sentence. It is not filed as a record of
   streaks.
 
-Sitting stays at days. The length of the sitting under way is already said by the player
+Practice stays at days. The length of the sitting under way is already said by the player
 (`PracticeProgress`, `describeLength`). That is the sitting you are in. It does not become a
-total of sittings past.
+total of sittings past. The line itself is said as "Practice.", not as a score of sittings.
 
 ### The reading horizon
 

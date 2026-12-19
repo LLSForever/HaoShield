@@ -1,7 +1,7 @@
 package com.haoshield.domain.encouragement
 
 /**
- * A quiet line for reading and for sitting, kept too small to become a score.
+ * A quiet line for reading and for practice, kept too small to become a score.
  *
  * Concrete words cover only the last [WINDOW_DAYS] days. A day older than that is compared once,
  * as it leaves, and then its amount is dropped: what remains is a single direction, with no
@@ -121,7 +121,7 @@ object Encouragement {
     private fun sittingSentence(days: List<PracticeDay>, today: Long): String? {
         val sat = days.filter { it.epochDay in window(today) && it.sat }.map { it.epochDay }.toSet()
         val body = daySentence(sat, today) ?: return null
-        return "Sitting. $body"
+        return "Practice. $body"
     }
 
     /**
