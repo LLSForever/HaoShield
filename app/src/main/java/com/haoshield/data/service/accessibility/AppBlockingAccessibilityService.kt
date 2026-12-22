@@ -1,15 +1,23 @@
 package com.haoshield.data.service.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
+import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
 import com.haoshield.MainActivity
 import com.haoshield.R
+import com.haoshield.data.local.SettingsPreferencesDataStore
+import com.haoshield.data.lock.ScreenPinning
+import com.haoshield.data.lock.SnapBackPolicy
+import com.haoshield.data.lock.SnapBackState
+import com.haoshield.data.lock.StayOnProtectionLocks
+import com.haoshield.data.lock.StayOnProtectionRuntime
 import com.haoshield.data.service.AccessibilityAppBlockingService
 import com.haoshield.data.websites.BrowserAddressReader
 import com.haoshield.data.websites.WebsiteGate
@@ -40,16 +48,33 @@ class AppBlockingAccessibilityService : AccessibilityService() {
 
     @Inject lateinit var websiteGate: WebsiteGate
 
+    @Inject lateinit var stayOnProtectionSettings: SettingsPreferencesDataStore
+
+    @Inject lateinit var stayOnProtectionRuntime: StayOnProtectionRuntime
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Volatile private var stayOnProtectionLocks: StayOnProtectionLocks = StayOnProtectionLocks.DEFAULT
+
+    @Volatile private var lastSnapBackAtMillis: Long = Long.MIN_VALUE / 2
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         AccessibilityAppBlockingService.setRunning(true)
 
+        stayOnProtectionSettings.observeStayOnProtectionLocks()
+            .onEach { stayOnProtectionLocks = it }
+            .launchIn(serviceScope)
+
         // When a session ends (by any path — scan, emergency, another device event) while the
         // boundary is up over a still-foreground blocked app, nothing else would take it down.
         sessionManager.observeSessionState()
-            .onEach { state -> if (state == null) hideBoundary() }
+            .onEach { state ->
+                if (state == null) {
+                    hideBoundary()
+                    stayOnProtectionRuntime.pinPromptOutstanding = false
+                }
+            }
             .launchIn(serviceScope)
     }
 
@@ -92,7 +117,10 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         val canHide = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 
         serviceScope.launch {
-            onForegroundEvent(packageName, canHide)
+            // Snap-back follows a definitive window change. TYPE_WINDOWS_CHANGED flickers through
+            // the launcher during animations, and pulling the app forward on that would fight itself.
+            val snappedBack = canHide && maybeSnapBack(packageName, event.className?.toString())
+            if (!snappedBack) onForegroundEvent(packageName, canHide)
         }
     }
 
@@ -135,6 +163,55 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         recheckJob?.cancel()
         evaluate(packageName, canHide, isRelock = false)
     }
+
+    /**
+     * If the person asked to stay on the protection screen, a leave during a live session brings
+     * Hǎo Shield straight back. The session is read after restore, so a process restart cannot
+     * snap — or fail to snap — on a stale null.
+     */
+    private suspend fun maybeSnapBack(packageName: String, className: String?): Boolean {
+        sessionManager.awaitRestored()
+        val sessionActive = sessionManager.getActiveSession() != null
+        if (!sessionActive) {
+            stayOnProtectionRuntime.pinPromptOutstanding = false
+            return false
+        }
+        if (packageName == applicationContext.packageName) {
+            // Back in the app: the pinning confirmation was either accepted or dismissed.
+            if (stayOnProtectionRuntime.pinPromptOutstanding && ScreenPinning.isLockTaskNone(this)) {
+                stayOnProtectionRuntime.pinPromptOutstanding = false
+            }
+            return false
+        }
+        val shouldSnap = SnapBackPolicy.shouldSnapBack(
+            SnapBackState(
+                sessionActive = true,
+                snapBackEnabled = stayOnProtectionLocks.snapBackIfLeave,
+                foregroundPackage = packageName,
+                foregroundClassName = className,
+                ownPackage = applicationContext.packageName,
+                screenInteractive = isInteractive(),
+                keyguardLocked = isKeyguardLocked(),
+                pinPromptOutstanding = stayOnProtectionRuntime.pinPromptOutstanding,
+                defaultDialerPackage = defaultDialerPackage(),
+                inputMethodPackage = currentInputMethodPackage(),
+                nowMillis = System.currentTimeMillis(),
+                lastSnapBackAtMillis = lastSnapBackAtMillis,
+            ),
+        )
+        if (!shouldSnap) return false
+        lastSnapBackAtMillis = System.currentTimeMillis()
+        hideBoundary()
+        launchSessionForSnapBack()
+        return true
+    }
+
+    private fun isKeyguardLocked(): Boolean =
+        (getSystemService(KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked ?: false
+
+    private fun defaultDialerPackage(): String? = runCatching {
+        (getSystemService(TELECOM_SERVICE) as? TelecomManager)?.defaultDialerPackage
+    }.getOrNull()
 
     private suspend fun evaluate(packageName: String, canHide: Boolean, isRelock: Boolean) {
         // Leaving a browser for any real app stops the allowance's clock. The keyboard and the
@@ -377,6 +454,22 @@ class AppBlockingAccessibilityService : AccessibilityService() {
     private fun launchSession() {
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra(MainActivity.EXTRA_OPEN_SESSION, true)
+        }
+        startActivity(intent)
+    }
+
+    /**
+     * Bring the existing task forward without restarting the session. SINGLE_TOP and
+     * REORDER_TO_FRONT resume MainActivity; OPEN_SESSION lands on the protection screen.
+     */
+    private fun launchSessionForSnapBack() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
             putExtra(MainActivity.EXTRA_OPEN_SESSION, true)
         }
         startActivity(intent)

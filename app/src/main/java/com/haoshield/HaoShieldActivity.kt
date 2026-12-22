@@ -21,11 +21,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.haoshield.data.local.SettingsPreferencesDataStore
+import com.haoshield.data.lock.ScreenPinning
+import com.haoshield.data.lock.StayOnProtectionRuntime
 import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.data.qr.ShieldQr
+import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.model.ScanMode
 import com.haoshield.domain.model.ShieldScanResult
 import com.haoshield.domain.model.ShieldToken
@@ -63,6 +72,15 @@ abstract class HaoShieldActivity : ComponentActivity() {
 
     @Inject lateinit var practiceSessionController: PracticeSessionController
 
+    @Inject lateinit var sessionManager: SessionManager
+
+    @Inject lateinit var stayOnProtectionSettings: SettingsPreferencesDataStore
+
+    @Inject lateinit var stayOnProtectionRuntime: StayOnProtectionRuntime
+
+    private val pinAttemptTracker
+        get() = stayOnProtectionRuntime.pinAttemptTracker
+
     // Set when the blocking overlay asks us to open the unblock screen for a specific app.
     private val pendingUnblockPackage = mutableStateOf<String?>(null)
 
@@ -97,6 +115,7 @@ abstract class HaoShieldActivity : ComponentActivity() {
         intent?.removeExtra(MainActivity.EXTRA_START_PROTECTED_TIME)
         intent?.removeExtra(MainActivity.EXTRA_OPEN_PRACTICE)
         intent?.data = null
+        observeScreenPinning()
         setContent {
             val themePreference by settingsRepository.observeThemePreference()
                 .collectAsStateWithLifecycle(initialValue = ThemePreference.SYSTEM)
@@ -281,6 +300,60 @@ abstract class HaoShieldActivity : ComponentActivity() {
     private fun shieldPayloadFrom(intent: Intent?): String? =
         intent?.data?.toString()?.takeIf { ShieldQr.isShieldPayload(it) }
 
+    /**
+     * Pin the task while a session runs and Pin screen is on; unpin the moment either ends.
+     * Read, Gong, Practise, and Journal stay inside this activity, so pinning is uninterrupted.
+     */
+    private fun observeScreenPinning() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    sessionManager.observeSessionState(),
+                    stayOnProtectionSettings.observeStayOnProtectionLocks(),
+                ) { session, locks -> session to locks.pinScreen }
+                    .collect { applyScreenPinning() }
+            }
+        }
+    }
+
+    private suspend fun applyScreenPinning() {
+        sessionManager.awaitRestored()
+        val session = sessionManager.getActiveSession()
+        val pinEnabled = stayOnProtectionSettings.getStayOnProtectionLocks().pinScreen
+        val sessionKey = session?.startedAtEpochMillis
+        val lockTaskNone = ScreenPinning.isLockTaskNone(this)
+
+        if (session == null) {
+            pinAttemptTracker.onSessionEnded()
+            stayOnProtectionRuntime.pinPromptOutstanding = false
+        } else if (!pinEnabled) {
+            pinAttemptTracker.onPinDisabled()
+            stayOnProtectionRuntime.pinPromptOutstanding = false
+        }
+
+        if (pinAttemptTracker.shouldStop(session != null, pinEnabled, lockTaskNone)) {
+            ScreenPinning.stop(this)
+            stayOnProtectionRuntime.pinPromptOutstanding = false
+            return
+        }
+
+        val resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        if (pinAttemptTracker.shouldStart(sessionKey, pinEnabled, lockTaskNone, resumed)) {
+            pinAttemptTracker.markAttempted(sessionKey!!)
+            stayOnProtectionRuntime.pinPromptOutstanding = true
+            val started = ScreenPinning.start(this)
+            if (!started) stayOnProtectionRuntime.pinPromptOutstanding = false
+            if (!ScreenPinning.isLockTaskNone(this)) {
+                stayOnProtectionRuntime.pinPromptOutstanding = false
+            }
+        } else if (!lockTaskNone) {
+            stayOnProtectionRuntime.pinPromptOutstanding = false
+        } else if (resumed && pinAttemptTracker.hasAttempted(sessionKey)) {
+            // The confirmation has left the screen: either it was dismissed, or pinning never took.
+            stayOnProtectionRuntime.pinPromptOutstanding = false
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (nfcManager.isNfcAvailable() && nfcManager.isNfcEnabled()) {
@@ -289,6 +362,9 @@ abstract class HaoShieldActivity : ComponentActivity() {
                 mode = ScanMode.SESSION,
             )
         }
+        // Pinning can only be asked of a resumed activity. Coming back from the confirmation, or
+        // from a process restart mid-session, is the moment to apply it again if it is still due.
+        lifecycleScope.launch { applyScreenPinning() }
     }
 
     override fun onPause() {

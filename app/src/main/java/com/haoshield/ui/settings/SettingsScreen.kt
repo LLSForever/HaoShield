@@ -1,5 +1,7 @@
 package com.haoshield.ui.settings
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -69,6 +71,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val way by viewModel.way.collectAsStateWithLifecycle()
     val doNotDisturb by viewModel.doNotDisturbSetting.collectAsStateWithLifecycle()
+    val stayOnProtection by viewModel.stayOnProtectionSetting.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
@@ -187,6 +190,43 @@ fun SettingsScreen(
                 onClick = { context.startActivity(viewModel.doNotDisturbAccessIntent()) },
             )
         }
+
+        // --- STAY ON PROTECTION SCREEN ---
+        HaoSectionLabel("STAY ON PROTECTION SCREEN", topDivider = true)
+        ToggleRow(
+            title = "Snap back if I leave",
+            description = when {
+                stayOnProtection.locks.snapBackIfLeave && !stayOnProtection.accessibilityEnabled ->
+                    "Waiting for Hǎo Shield to be turned on in Accessibility settings"
+                else ->
+                    "If you swipe to another app or the app switcher during protected time, " +
+                        "Hǎo Shield brings you straight back. It uses the accessibility service, " +
+                        "with no extra system pop-up."
+            },
+            checked = stayOnProtection.locks.snapBackIfLeave,
+            onCheckedChange = viewModel::onToggleSnapBackIfLeave,
+        )
+        if (stayOnProtection.locks.snapBackIfLeave && !stayOnProtection.accessibilityEnabled) {
+            LinkRow(
+                title = "Open Accessibility settings",
+                onClick = {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
+            )
+        }
+        ToggleRow(
+            title = "Pin screen",
+            description = "Locks Home, Recents, and switching apps until the session ends.",
+            checked = stayOnProtection.locks.pinScreen,
+            onCheckedChange = viewModel::onTogglePinScreen,
+        )
+        Text(
+            text = "Android asks you to confirm with one tap when a session starts, and holding " +
+                "Back and Overview still unpins.",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier.padding(vertical = HaoTheme.spacing.sm),
+        )
 
         // --- ACCESSIBILITY BUTTON ---
         HaoSectionLabel("ACCESSIBILITY BUTTON", topDivider = true)
