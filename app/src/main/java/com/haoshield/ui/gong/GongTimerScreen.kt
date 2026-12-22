@@ -21,7 +21,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,11 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,21 +68,27 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.haoshield.R
 import com.haoshield.data.gong.GongTimeFormat
+import com.haoshield.domain.Hao
+import com.haoshield.domain.ScreenRest
+import com.haoshield.domain.gong.GongCountdown
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongSittingProgress
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
+import com.haoshield.ui.rest.RestHint
+import com.haoshield.ui.rest.RestingBrightness
+import com.haoshield.ui.rest.ScreenRestOverlay
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
-import java.time.Duration
+import kotlinx.coroutines.delay
 
 /**
- * The gong page. A bell hangs across the top, edge to edge, and below it a brushed ensō is the
- * play button: press it and a sitting of the chosen schedule starts now, the circle drawing itself
- * closed as the sitting runs. The timetable carries on around it untouched. Everything else, the
- * schedules and their switches, waits behind the mark in the corner.
+ * The gong page. Empty paper, a faint 好, and one brushed ensō: press it and a sitting of the
+ * chosen schedule starts now, the circle drawing itself closed as the sitting runs. The timetable
+ * carries on around it untouched. Everything else waits behind the mark in the corner. A tap on
+ * empty paper rests the screen, the same way protected time does; the sitting and its gongs keep
+ * going in the dark.
  */
 @Composable
 fun GongTimerScreen(
@@ -97,9 +100,15 @@ fun GongTimerScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // Ephemeral view state, like the session screen: nothing outside this page needs to know,
+    // and it has to survive rotation. The countdown and the gongs do not depend on it.
+    var resting by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermission() }
     BackHandler(enabled = menuOpen) { menuOpen = false }
+    BackHandler(enabled = resting && !menuOpen) { resting = false }
+
+    RestingBrightness(resting)
 
     // The notice that names the part under way needs this on Android 13+. Asked when it starts to
     // mean something; the gong sounds either way.
@@ -116,23 +125,24 @@ fun GongTimerScreen(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val width = maxWidth
-        val enso = min(min(width * ENSO_WIDTH_SHARE, maxHeight * ENSO_HEIGHT_SHARE), ENSO_MAX)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = ScreenRest.canEnter(resting = resting, blocked = menuOpen),
+                onClickLabel = ScreenRest.REST_LABEL,
+            ) { resting = true },
+    ) {
+        val enso = min(min(maxWidth * ENSO_WIDTH_SHARE, maxHeight * ENSO_HEIGHT_SHARE), ENSO_MAX)
 
-        // The bell hangs on one cord that comes down from the top edge of the screen, drawn in a
-        // few light lines like the tree line on Home: it sets the page without competing with
-        // the ensō beneath it, which is the thing you touch.
-        Image(
-            painter = painterResource(R.drawable.line_gong_bell),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .width(width * BELL_WIDTH_SHARE),
-            contentScale = ContentScale.FillWidth,
-            alignment = Alignment.TopCenter,
-            colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
-        )
+        // Shown once, early, then gone. The gesture only needs teaching the first time.
+        var showRestHint by rememberSaveable { mutableStateOf(true) }
+        LaunchedEffect(Unit) {
+            delay(ScreenRest.HINT_MILLIS)
+            showRestHint = false
+        }
 
         Column(
             modifier = Modifier
@@ -142,9 +152,17 @@ fun GongTimerScreen(
                 .padding(horizontal = HaoTheme.spacing.screenH),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Room for the top bar and the bell's mouth, so the ensō hangs just under it.
-            Spacer(modifier = Modifier.height(width * BELL_CLEARANCE))
-            Spacer(modifier = Modifier.weight(1f))
+            // Room for the quiet top bar, then open paper. The still centre sits a little above
+            // the middle, the same place the session clock keeps.
+            Spacer(modifier = Modifier.height(TOUCH))
+            Spacer(modifier = Modifier.weight(0.85f))
+
+            Text(
+                text = Hao.GOOD.toString(),
+                modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
+                style = HaoTheme.type.glyphMark,
+                color = HaoTheme.colors.inkFaint,
+            )
 
             PlayEnso(
                 progress = uiState.progress,
@@ -169,19 +187,28 @@ fun GongTimerScreen(
                 onOpenMenu = { menuOpen = true },
             )
 
-            Spacer(modifier = Modifier.weight(1.4f))
+            RestHint(
+                visible = showRestHint,
+                modifier = Modifier.padding(top = HaoTheme.spacing.md),
+            )
 
-            uiState.nextRing?.let { ring ->
-                val schedule = uiState.schedules.firstOrNull { it.id == ring.sitting.scheduleId }
-                if (schedule != null && !ring.sitting.isExtra) {
-                    Text(
-                        text = "Next gong ${GongTimeFormat.format(context, ring.at)} · " +
-                            schedule.name.ifBlank { "Untitled gong" },
-                        style = HaoTheme.type.caption,
-                        color = HaoTheme.colors.inkSoft,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
-                    )
+            Spacer(modifier = Modifier.weight(1.15f))
+
+            // The next scheduled gong stays a faint line at the foot, and withdraws while a
+            // sitting started by hand is the one thing on the page.
+            if (!uiState.running) {
+                uiState.nextRing?.let { ring ->
+                    val schedule = uiState.schedules.firstOrNull { it.id == ring.sitting.scheduleId }
+                    if (schedule != null && !ring.sitting.isExtra) {
+                        Text(
+                            text = "Next gong ${GongTimeFormat.format(context, ring.at)} · " +
+                                schedule.name.ifBlank { "Untitled gong" },
+                            style = HaoTheme.type.caption,
+                            color = HaoTheme.colors.inkFaint,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(bottom = HaoTheme.spacing.lg),
+                        )
+                    }
                 }
             }
         }
@@ -251,6 +278,13 @@ fun GongTimerScreen(
             }
             MenuMark(open = menuOpen, onClick = { menuOpen = !menuOpen })
         }
+
+        ScreenRestOverlay(
+            resting = resting,
+            onWake = { resting = false },
+            wakeLabel = ScreenRest.WAKE_GONG,
+            modifier = Modifier.matchParentSize(),
+        )
     }
 }
 
@@ -269,7 +303,7 @@ private fun PlayEnso(
                 .size(size)
                 .semantics {
                     contentDescription = "Part ${progress.partIndex + 1} of ${progress.partCount}, " +
-                        "${spoken(progress.partRemaining)} left in this part"
+                        "${GongCountdown.spokenMinutes(progress.partRemaining)} left in this part"
                 },
             contentAlignment = Alignment.Center,
         ) {
@@ -280,9 +314,11 @@ private fun PlayEnso(
                 modifier = Modifier.fillMaxSize(),
             )
             Text(
-                text = countdown(progress.partRemaining),
+                text = GongCountdown.format(progress.partRemaining),
                 style = HaoTheme.type.clock.copy(fontSize = INNER_CLOCK, lineHeight = INNER_CLOCK * 1.2f),
                 color = ink,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     } else {
@@ -352,7 +388,7 @@ private fun Beneath(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "${countdown(progress.totalRemaining)} left in all",
+                    text = "${GongCountdown.format(progress.totalRemaining)} left in all",
                     style = HaoTheme.type.caption,
                     color = HaoTheme.colors.inkSoft,
                     modifier = Modifier.padding(top = HaoTheme.spacing.xs),
@@ -379,6 +415,7 @@ private fun Beneath(
                     style = HaoTheme.type.caption,
                     color = HaoTheme.colors.inkSoft,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.xs),
                 )
             }
             loaded -> {
@@ -540,34 +577,13 @@ private fun GongMenu(
     }
 }
 
-/** "4:59", or "1:04:59" past the hour. Rounded up, so it reads 0:01 until the gong, not 0:00. */
-private fun countdown(remaining: Duration): String {
-    val total = (remaining.toMillis() + 999) / 1000
-    val hours = total / 3600
-    val minutes = (total % 3600) / 60
-    val seconds = total % 60
-    return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%d:%02d".format(minutes, seconds)
-    }
-}
-
-private fun spoken(remaining: Duration): String {
-    val minutes = (remaining.toSeconds() + 59) / 60
-    return if (minutes == 1L) "1 minute" else "$minutes minutes"
-}
-
-// Kept small: the ensō is a quiet play button and clock, not the subject of the page.
-private val ENSO_MAX = 168.dp
-
-/** The countdown inside the smaller ensō, sized so four digits sit clear of the brush. */
-private val INNER_CLOCK = 28.sp
-private const val ENSO_WIDTH_SHARE = 0.42f
-private const val ENSO_HEIGHT_SHARE = 0.22f
-/** The bell's width as a share of the screen's; its mouth then sits about half a width down. */
-private const val BELL_WIDTH_SHARE = 0.3f
-private const val BELL_CLEARANCE = 0.44f
+// The ensō is the page's one mark now that the bell has gone: large enough to sit with, still
+// quiet enough that the paper around it is the subject.
+private val ENSO_MAX = 220.dp
+/** Sized so an hour-long sitting, "1:04:59", still sits clear of the brush. */
+private val INNER_CLOCK = 32.sp
+private const val ENSO_WIDTH_SHARE = 0.56f
+private const val ENSO_HEIGHT_SHARE = 0.32f
 private const val BREATH_LOW = 0.72f
 private const val DISABLED_ALPHA = 0.35f
 private const val SCRIM_ALPHA = 0.88f
