@@ -18,6 +18,9 @@ interface GongScheduleStore {
     /**
      * Puts the first-run presets in place once, ever. A person who deletes them is not given them
      * back on the next launch; they can add them again from the presets list.
+     *
+     * Asking again, or asking from two places at once, must not write a second copy. Duplicate
+     * rows already saved are collapsed as part of the same write.
      */
     suspend fun seedPresetsOnce(seed: () -> List<GongSchedule>)
 

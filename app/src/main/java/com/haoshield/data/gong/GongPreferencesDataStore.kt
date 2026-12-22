@@ -12,6 +12,7 @@ import com.haoshield.domain.gong.GongExtraSitting
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleCodec
 import com.haoshield.domain.gong.GongScheduleStore
+import com.haoshield.domain.gong.GongSchedules
 import com.haoshield.domain.gong.GongStrikeMode
 import com.haoshield.domain.gong.GongStrikeModeStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -20,7 +21,9 @@ import java.time.Instant
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 private val Context.gongDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -38,10 +41,15 @@ class GongPreferencesDataStore @Inject constructor(
 
     private val dataStore = context.gongDataStore
 
-    override fun observeSchedules(): Flow<List<GongSchedule>> =
-        dataStore.data.map { GongScheduleCodec.decode(it[SCHEDULES]) }.distinctUntilChanged()
+    override fun observeSchedules(): Flow<List<GongSchedule>> = flow {
+        persistDeduped()
+        emitAll(dataStore.data.map { GongScheduleCodec.decode(it[SCHEDULES]) }.distinctUntilChanged())
+    }
 
-    override suspend fun schedules(): List<GongSchedule> = observeSchedules().first()
+    override suspend fun schedules(): List<GongSchedule> {
+        persistDeduped()
+        return GongScheduleCodec.decode(dataStore.data.first()[SCHEDULES])
+    }
 
     override suspend fun save(schedule: GongSchedule) {
         dataStore.edit { prefs ->
@@ -51,7 +59,7 @@ class GongPreferencesDataStore @Inject constructor(
             } else {
                 current + schedule
             }
-            prefs[SCHEDULES] = GongScheduleCodec.encode(updated)
+            prefs[SCHEDULES] = GongScheduleCodec.encode(GongSchedules.deduplicate(updated))
         }
     }
 
@@ -64,10 +72,25 @@ class GongPreferencesDataStore @Inject constructor(
 
     override suspend fun seedPresetsOnce(seed: () -> List<GongSchedule>) {
         dataStore.edit { prefs ->
-            if (prefs[SEEDED] == true) return@edit
-            val current = GongScheduleCodec.decode(prefs[SCHEDULES])
-            prefs[SCHEDULES] = GongScheduleCodec.encode(current + seed())
+            val current = GongScheduleCodec.decodeKeepingDuplicates(prefs[SCHEDULES])
+            val alreadySeeded = prefs[SEEDED] == true
+            val next = GongSchedules.applySeed(current, alreadySeeded, seed())
+            prefs[SCHEDULES] = GongScheduleCodec.encode(next)
             prefs[SEEDED] = true
+        }
+    }
+
+    /**
+     * Writes away duplicate rows left by earlier seedings, so the timetable on disk matches what
+     * the screens already show after [GongScheduleCodec.decode].
+     */
+    private suspend fun persistDeduped() {
+        dataStore.edit { prefs ->
+            val current = GongScheduleCodec.decodeKeepingDuplicates(prefs[SCHEDULES])
+            val cleaned = GongSchedules.deduplicate(current)
+            if (cleaned != current) {
+                prefs[SCHEDULES] = GongScheduleCodec.encode(cleaned)
+            }
         }
     }
 

@@ -28,12 +28,18 @@ object GongScheduleCodec {
         }
     }
 
-    fun decode(raw: String?): List<GongSchedule> {
+    fun decode(raw: String?): List<GongSchedule> =
+        GongSchedules.deduplicate(decodeKeepingDuplicates(raw))
+
+    /**
+     * Every readable record, including copies that later collapse. The store uses this to see
+     * whether the saved string still holds duplicates that need writing away.
+     */
+    fun decodeKeepingDuplicates(raw: String?): List<GongSchedule> {
         if (raw.isNullOrEmpty()) return emptyList()
         val records = raw.split(RECORD)
         if (records.first() != VERSION) return emptyList()
         return records.drop(1).mapNotNull { record -> runCatching { decodeOne(record) }.getOrNull() }
-            .distinctBy { it.id }
     }
 
     private fun encodeOne(s: GongSchedule): String = listOf(

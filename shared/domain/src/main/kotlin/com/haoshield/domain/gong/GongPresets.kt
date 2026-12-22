@@ -79,6 +79,13 @@ object GongPresets {
     val seededOnFirstRun: List<String> = listOf(SENDING_RIGHTEOUS_THOUGHTS)
 
     fun byId(id: String): GongPreset? = all.firstOrNull { it.id == id }
+
+    /**
+     * The first-run schedules, each with the preset's own id. A stable id means a second seeding
+     * replaces the same row rather than writing a twin beside it.
+     */
+    fun seededSchedules(): List<GongSchedule> =
+        seededOnFirstRun.mapNotNull { id -> byId(id)?.create(id) }
 }
 
 class GongPreset(
