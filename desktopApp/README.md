@@ -18,7 +18,9 @@ Works with the JDK bundled in Android Studio — set `JAVA_HOME` to
 ## What it does
 
 - **Protected time, two ways.** An open session ends with a button. A Shield session ends only
-  when the Shield is presented.
+  when the Shield is presented. Play and pause for the session music sit beside End. The practice
+  path plays Pudu from falundafa.org, kept on the machine after the first fetch; the other paths
+  play the bundled track.
 - **Making a Shield.** There is no camera here, so a printed card cannot be read. The desktop
   shows a code once and asks for it back; what you write down becomes the physical object. Keep
   the paper somewhere you have to get up to reach.

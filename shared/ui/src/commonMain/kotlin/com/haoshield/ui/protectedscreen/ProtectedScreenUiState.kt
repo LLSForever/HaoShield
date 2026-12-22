@@ -23,6 +23,8 @@ data class ProtectedScreenUiState(
     val intentionDraft: String = "",
     /** No intention is set yet, so a swipe up can open the field to name one. */
     val canSetIntention: Boolean = false,
+    /** Read, Gong and Practise. Only the practice path opens these. */
+    val showsPracticeTools: Boolean = false,
 ) {
     val protectionMessage: String
         get() = intention?.takeIf { it.isNotBlank() }?.let { "For: $it" }

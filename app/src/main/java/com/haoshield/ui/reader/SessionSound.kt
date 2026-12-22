@@ -1,14 +1,10 @@
 package com.haoshield.ui.reader
 
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.domain.service.SessionManager
-import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.protectedscreen.SessionMusicToggle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -29,10 +25,11 @@ class SessionSound @Inject constructor(
 
     fun isPlaying(): Boolean = player.isPlaying()
 
-    /** Plays or pauses, and says which it is now. */
+    /** Plays or pauses, and says which it is becoming. */
     fun toggle(): Boolean {
-        if (player.isPlaying()) player.pause() else player.play()
-        return player.isPlaying()
+        val play = !player.isPlaying()
+        if (play) player.play() else player.pause()
+        return play
     }
 }
 
@@ -43,16 +40,5 @@ fun SessionSoundToggle(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TextButton(
-        onClick = onToggle,
-        modifier = modifier.semantics {
-            contentDescription = if (isPlaying) "Pause the session's sound" else "Play the session's sound"
-        },
-    ) {
-        Text(
-            text = if (isPlaying) "❚❚" else "♪",
-            style = if (isPlaying) HaoTheme.type.caption else HaoTheme.type.voice,
-            color = if (isPlaying) HaoTheme.colors.ink else HaoTheme.colors.inkFaint,
-        )
-    }
+    SessionMusicToggle(isPlaying = isPlaying, onToggle = onToggle, modifier = modifier)
 }

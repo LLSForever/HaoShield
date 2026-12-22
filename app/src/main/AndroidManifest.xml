@@ -11,11 +11,12 @@
          backgrounded — which is exactly when a protected session wants the phone put down. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- Two uses, both over HTTPS, and nothing about you is sent. The reader loads book pages
+    <!-- Uses over HTTPS, and nothing about you is sent. The reader loads book pages
          from en.falundafa.org and gb.falundafa.org (see ReaderHosts). Practise plays the
          exercise music from media.falundafa.org, and any link you add yourself from where it
-         points (see PracticeLinks). Both keep a copy on the phone when asked. Test builds also
-         ask GitHub for the newest test build (see TestBuildRelease). -->
+         points (see PracticeLinks). On the practice path the session plays Pudu from that same
+         media host, and keeps a copy on the phone. Test builds also ask GitHub for the newest
+         test build (see TestBuildRelease). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets protected time and a practice turn on Do Not Disturb, when you choose it and have
          granted access in the system's settings. Without access the phone is left as it is. -->

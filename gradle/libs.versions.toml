@@ -16,6 +16,8 @@ camerax = "1.4.1"
 mlkitBarcode = "17.3.0"
 zxingCore = "3.5.3"
 junit = "4.13.2"
+mp3spi = "1.9.5-1"
+vorbisspi = "1.0.3-1"
 composeMultiplatform = "1.7.3"
 jsoup = "1.18.3"
 pdfbox = "2.0.32"
@@ -23,6 +25,8 @@ pdfboxAndroid = "2.0.27.0"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+mp3spi = { group = "com.googlecode.soundlibs", name = "mp3spi", version.ref = "mp3spi" }
+vorbisspi = { group = "com.googlecode.soundlibs", name = "vorbisspi", version.ref = "vorbisspi" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
