@@ -48,11 +48,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -262,6 +265,9 @@ fun ProtectedScreen(
                         stillness > 0.99f,
                     modifier = Modifier
                         .padding(top = HaoTheme.spacing.sm)
+                        // Home's ways in sit on screenH; this page is inset by xl. Widen the
+                        // row to that same track so SpaceEvenly keeps Home's spacing.
+                        .homeNavTrack(HaoTheme.spacing.xl - HaoTheme.spacing.screenH)
                         .graphicsLayer { alpha = intentionChrome },
                 )
             }
@@ -476,6 +482,26 @@ private fun EndSessionLink(
             color = HaoTheme.colors.inkFaint,
             modifier = Modifier.graphicsLayer { alpha = END_SESSION_ALPHA },
         )
+    }
+}
+
+/**
+ * Stretch a child past this page's xl inset so it occupies the same horizontal track as Home's
+ * navigation row, which is padded by screenH.
+ */
+private fun Modifier.homeNavTrack(outset: Dp): Modifier = this.layout { measurable, constraints ->
+    val extra = outset.roundToPx()
+    val width = (constraints.maxWidth + extra * 2).coerceAtLeast(0)
+    val placeable = measurable.measure(
+        Constraints(
+            minWidth = width,
+            maxWidth = width,
+            minHeight = constraints.minHeight,
+            maxHeight = constraints.maxHeight,
+        ),
+    )
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.place(-extra, 0)
     }
 }
 
