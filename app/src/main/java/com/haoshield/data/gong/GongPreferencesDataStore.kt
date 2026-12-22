@@ -70,7 +70,10 @@ class GongPreferencesDataStore @Inject constructor(
     }
 
     override suspend fun silencedSittings(): Set<String> =
-        dataStore.data.first()[SILENCED].orEmpty()
+        observeSilencedSittings().first()
+
+    override fun observeSilencedSittings(): Flow<Set<String>> =
+        dataStore.data.map { it[SILENCED].orEmpty() }.distinctUntilChanged()
 
     override suspend fun silence(sittingKey: String, pruneBeforeEpochMillis: Long) {
         dataStore.edit { prefs ->

@@ -6,6 +6,7 @@ import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongPresets
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleStore
+import com.haoshield.domain.gong.GongSitting
 import com.haoshield.domain.gong.GongTime
 import com.haoshield.domain.gong.GongTimeBasis
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -74,6 +75,8 @@ class GongRepository @Inject constructor(
 
     fun observeExtraSitting(): Flow<GongExtraSitting?> = store.observeExtraSitting()
 
+    fun observeSilencedSittings(): Flow<Set<String>> = store.observeSilencedSittings()
+
     /**
      * Starts a sitting now in the shape of [scheduleId], beside the timetable: strikes the first
      * gong at once from here, and leaves the rest to the alarm like any scheduled sitting.
@@ -109,6 +112,24 @@ class GongRepository @Inject constructor(
         store.setExtraSitting(null)
         player.stopAll()
         GongPlayerService.stop(context)
+        scheduler.reschedule()
+    }
+
+    /**
+     * Ends the sitting under way on the gong page. A sitting started by hand is cleared; a
+     * scheduled one is silenced so the rest of this sitting keeps quiet and the next goes ahead.
+     */
+    suspend fun stopActiveSitting(sitting: GongSitting) {
+        if (sitting.isExtra) {
+            stopExtraSitting()
+            return
+        }
+        player.stopAll()
+        GongPlayerService.stop(context)
+        store.silence(
+            sittingKey = sitting.key,
+            pruneBeforeEpochMillis = System.currentTimeMillis() - Duration.ofDays(2).toMillis(),
+        )
         scheduler.reschedule()
     }
 
