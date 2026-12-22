@@ -21,5 +21,6 @@ class ScreenRestTest {
         assertEquals(20_000L, ScreenRest.HINT_MILLIS)
         assertEquals("Tap anywhere to rest the screen.", ScreenRest.HINT)
         assertEquals("Rest the screen", ScreenRest.REST_LABEL)
+        assertEquals("Show the practice", ScreenRest.WAKE_PRACTICE)
     }
 }

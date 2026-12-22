@@ -3,6 +3,7 @@ package com.haoshield.ui.gong
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.data.gong.GongAlarmScheduler
 import com.haoshield.data.gong.GongRepository
 import com.haoshield.domain.repository.DayActivityStore
@@ -49,7 +50,13 @@ class GongTimerViewModel @Inject constructor(
     private val scheduler: GongAlarmScheduler,
     private val dayActivity: DayActivityStore,
     private val sessionClock: Clock,
+    ambientMusicPlayer: AmbientMusicPlayer,
 ) : ViewModel() {
+
+    init {
+        // Session music would sit under the gong. Leave it quietly as this page opens.
+        ambientMusicPlayer.fadeOutAndPause()
+    }
 
     private val ringsOnTime = MutableStateFlow(scheduler.canRingOnTime())
     private val chosenId = savedState.getStateFlow<String?>(KEY_CHOSEN, null)

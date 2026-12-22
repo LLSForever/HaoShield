@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.data.practice.PhoneQuiet
 import com.haoshield.data.practice.PracticePlayer
 import com.haoshield.data.practice.PracticeSessionController
@@ -36,6 +37,7 @@ class PracticeSessionViewModel @Inject constructor(
     private val practicePlayer: PracticePlayer,
     private val phoneQuiet: PhoneQuiet,
     sessionManager: SessionManager,
+    ambientMusicPlayer: AmbientMusicPlayer,
 ) : ViewModel() {
 
     val state: StateFlow<PracticeSessionState?> = controller.state
@@ -51,6 +53,8 @@ class PracticeSessionViewModel @Inject constructor(
     val hasQuietAccess: StateFlow<Boolean> = _hasQuietAccess.asStateFlow()
 
     init {
+        // Opening the sitting itself should hush session music even if the list was skipped.
+        ambientMusicPlayer.fadeOutAndPause()
         // The player lives on the main thread; reading it twice a second is enough for a clock
         // that shows minutes, and stops with the screen.
         viewModelScope.launch {
