@@ -75,8 +75,6 @@ private fun DockLink(label: String, enabled: Boolean, onClick: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .heightIn(min = DOCK_ITEM_MIN_HEIGHT)
-            .widthIn(min = DOCK_ITEM_MIN_WIDTH)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -88,6 +86,8 @@ private fun DockLink(label: String, enabled: Boolean, onClick: () -> Unit) {
                     onClick()
                 },
             )
+            .heightIn(min = DOCK_ITEM_MIN_HEIGHT)
+            .widthIn(min = DOCK_ITEM_MIN_WIDTH)
             .padding(horizontal = HaoTheme.spacing.md, vertical = HaoTheme.spacing.sm),
         contentAlignment = Alignment.CenterStart,
     ) {
