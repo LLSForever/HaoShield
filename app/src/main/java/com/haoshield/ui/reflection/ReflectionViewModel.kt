@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
+import com.haoshield.domain.model.JournalLibrary
 import com.haoshield.domain.model.NoteWriting
+import com.haoshield.domain.repository.JournalRepository
 import com.haoshield.domain.service.SessionManager
-import com.haoshield.domain.usecase.SaveJournalEntryUseCase
+import kotlinx.coroutines.flow.first
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -26,7 +28,7 @@ data class ReflectionUiState(
 @HiltViewModel
 class ReflectionViewModel @Inject constructor(
     private val sessionManager: SessionManager,
-    private val saveJournalEntryUseCase: SaveJournalEntryUseCase,
+    private val journalRepository: JournalRepository,
 ) : ViewModel() {
 
     private val summary = sessionManager.getLastEndedSession()
@@ -53,7 +55,7 @@ class ReflectionViewModel @Inject constructor(
     }
 
     fun onReflectionChange(text: String) {
-        if (text.length > NoteWriting.MAX_CHARS) return
+        if (!NoteWriting.allows(text)) return
         _uiState.update { it.copy(reflectionText = text) }
     }
 
@@ -62,22 +64,50 @@ class ReflectionViewModel @Inject constructor(
             // Only the person's own words become a journal entry. A skipped reflection writes
             // nothing — the intention alone isn't a reflection, and auto-logging it every session
             // would just be noise.
-            val reflection = _uiState.value.reflectionText.trim()
+            val reflection = NoteWriting.keep(_uiState.value.reflectionText.trim())
             if (reflection.isNotEmpty()) {
                 val intention = _uiState.value.intention?.trim().orEmpty()
-                val content = if (intention.isNotEmpty()) {
-                    "You set this time aside for $intention.\n$reflection"
-                } else {
-                    reflection
-                }
-                saveJournalEntryUseCase(
-                    JournalEntry(
-                        content = content,
-                        createdAtEpochMillis = System.currentTimeMillis(),
-                        sessionId = sessionId,
-                        type = JournalEntryType.REFLECTION,
-                    ),
+                val now = System.currentTimeMillis()
+                val existing = JournalLibrary.sessionPage(
+                    journalRepository.observeEntries().first(),
+                    sessionId,
                 )
+                if (existing != null) {
+                    val body = existing.content.trim()
+                    val content = when {
+                        body.isEmpty() -> reflection
+                        body == intention || body.endsWith(reflection) -> {
+                            if (body.endsWith(reflection)) body else "$body\n\n$reflection"
+                        }
+                        else -> "$body\n\n$reflection"
+                    }
+                    journalRepository.saveEntry(
+                        existing.copy(
+                            content = NoteWriting.keep(content),
+                            title = existing.title
+                                ?: JournalLibrary.titleFromIntention(intention).takeIf { it.isNotEmpty() },
+                            type = JournalEntryType.JOURNAL,
+                            updatedAtEpochMillis = now,
+                        ),
+                    )
+                } else {
+                    val content = if (intention.isNotEmpty()) {
+                        "$intention\n\n$reflection"
+                    } else {
+                        reflection
+                    }
+                    journalRepository.saveEntry(
+                        JournalEntry(
+                            content = content,
+                            createdAtEpochMillis = now,
+                            sessionId = sessionId,
+                            type = JournalEntryType.JOURNAL,
+                            title = JournalLibrary.titleFromIntention(intention.ifEmpty { reflection })
+                                .takeIf { it.isNotEmpty() },
+                            updatedAtEpochMillis = now,
+                        ),
+                    )
+                }
             }
             sessionManager.clearLastEndedSession()
             _events.send(Unit)

@@ -46,6 +46,20 @@ sealed class Route(val path: String) {
 
     data object Journal : Route("journal")
 
+    /** The kept library. [ARG_FROM_SESSION] continues the running sitting's page. */
+    data object JournalLibrary : Route("journal_library?fromSession={fromSession}") {
+        const val ARG_FROM_SESSION = "fromSession"
+
+        fun createRoute(fromSession: Boolean = false): String =
+            "journal_library?fromSession=$fromSession"
+    }
+
+    data object JournalEditor : Route("journal_editor/{entryId}") {
+        const val ARG_ENTRY_ID = "entryId"
+
+        fun createRoute(entryId: Long): String = "journal_editor/$entryId"
+    }
+
     data object Unblock : Route("unblock/{packageName}") {
         fun createRoute(packageName: String): String =
             "unblock/${Uri.encode(packageName)}"

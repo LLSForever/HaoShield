@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -79,6 +80,7 @@ fun ProtectedScreen(
     onNavigateToReader: () -> Unit,
     onNavigateToGong: () -> Unit,
     onNavigateToPractice: () -> Unit,
+    onNavigateToJournal: () -> Unit,
     viewModel: ProtectedScreenViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -217,6 +219,8 @@ fun ProtectedScreen(
                     style = HaoTheme.type.body,
                     color = HaoTheme.colors.inkSoft,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 // Incense below the clock — time passing without being counted. Faint, and it
@@ -378,19 +382,19 @@ fun ProtectedScreen(
             )
         }
 
-        if (uiState.showsPracticeTools) {
-            PracticeDock(
-                onRead = onNavigateToReader,
-                onGong = onNavigateToGong,
-                onPractice = onNavigateToPractice,
-                enabled = uiState.emergencyStep == null && !writingIntention,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .navigationBarsPadding()
-                    .padding(bottom = HaoTheme.spacing.xl)
-                    .graphicsLayer { alpha = stillness },
-            )
-        }
+        PracticeDock(
+            onRead = onNavigateToReader,
+            onGong = onNavigateToGong,
+            onPractice = onNavigateToPractice,
+            onJournal = onNavigateToJournal,
+            showsPracticeTools = uiState.showsPracticeTools,
+            enabled = uiState.emergencyStep == null && !writingIntention,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(bottom = HaoTheme.spacing.xl)
+                .graphicsLayer { alpha = stillness },
+        )
 
         // Fade the emergency panel in and out; remember the last step so the exit fade has content.
         var lastEmergencyStep by remember { mutableStateOf(EmergencyExitStep.WRITING_NOTE) }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.util.AppLabelProvider
 import com.haoshield.data.websites.WebsiteGate
+import com.haoshield.domain.model.NoteWriting
 import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.usecase.UnblockAppUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -71,7 +72,7 @@ class UnblockAppViewModel @Inject constructor(
     }
 
     fun onIntentionNoteChange(note: String) {
-        if (note.length <= MAX_NOTE_LENGTH) {
+        if (NoteWriting.allows(note)) {
             _uiState.update { it.copy(intentionNote = note, errorMessage = null) }
         }
     }
@@ -136,6 +137,5 @@ class UnblockAppViewModel @Inject constructor(
 
     private companion object {
         const val PACKAGE_NAME_ARG = "packageName"
-        const val MAX_NOTE_LENGTH = 240
     }
 }

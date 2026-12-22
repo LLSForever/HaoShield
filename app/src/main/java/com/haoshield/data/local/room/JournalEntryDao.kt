@@ -23,4 +23,7 @@ interface JournalEntryDao {
 
     @Query("DELETE FROM journal_entries WHERE createdAtEpochMillis < :cutoffEpochMillis")
     suspend fun deleteOlderThan(cutoffEpochMillis: Long)
+
+    @Query("DELETE FROM journal_entries WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

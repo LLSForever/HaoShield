@@ -4,6 +4,8 @@ enum class JournalEntryType {
     UNBLOCK,
     REFLECTION,
     EMERGENCY_EXIT,
+    /** A kept library page: an intention that grew, a session note, or a page begun by hand. */
+    JOURNAL,
 }
 
 data class JournalEntry(
@@ -13,4 +15,6 @@ data class JournalEntry(
     val sessionId: Long? = null,
     val type: JournalEntryType = JournalEntryType.REFLECTION,
     val unblockedPackageName: String? = null,
+    val title: String? = null,
+    val updatedAtEpochMillis: Long = createdAtEpochMillis,
 )

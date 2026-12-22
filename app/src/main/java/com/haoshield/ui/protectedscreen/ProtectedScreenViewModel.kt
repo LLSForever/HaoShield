@@ -3,6 +3,7 @@ package com.haoshield.ui.protectedscreen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.audio.AmbientMusicPlayer
+import com.haoshield.domain.model.NoteWriting
 import com.haoshield.domain.model.SessionEndMethod
 import com.haoshield.domain.model.SessionEndResult
 import com.haoshield.domain.model.ShieldTokenKind
@@ -86,7 +87,7 @@ class ProtectedScreenViewModel @Inject constructor(
     }
 
     fun onIntentionDraftChange(text: String) {
-        if (text.length > INTENTION_MAX_LENGTH) return
+        if (!NoteWriting.allows(text)) return
         _uiState.update { it.copy(intentionDraft = text) }
     }
 
@@ -155,7 +156,7 @@ class ProtectedScreenViewModel @Inject constructor(
     }
 
     fun onEmergencyNoteChange(note: String) {
-        if (note.length > EMERGENCY_NOTE_MAX_LENGTH) return
+        if (!NoteWriting.allows(note)) return
         _uiState.update { it.copy(emergencyNote = note) }
     }
 
@@ -277,8 +278,6 @@ class ProtectedScreenViewModel @Inject constructor(
 
     private companion object {
         const val EMERGENCY_COUNTDOWN_SECONDS = 60
-        const val EMERGENCY_NOTE_MAX_LENGTH = 240
-        const val INTENTION_MAX_LENGTH = 120
     }
 }
 

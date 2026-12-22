@@ -90,12 +90,22 @@ class FakeJournalRepository : JournalRepository {
     override suspend fun getEntry(id: Long): JournalEntry? = saved.firstOrNull { it.id == id }
 
     override suspend fun saveEntry(entry: JournalEntry): JournalEntry {
-        saved += entry
+        if (entry.id == 0L) {
+            val savedEntry = entry.copy(id = (saved.maxOfOrNull { it.id } ?: 0L) + 1L)
+            saved += savedEntry
+            return savedEntry
+        }
+        val index = saved.indexOfFirst { it.id == entry.id }
+        if (index >= 0) saved[index] = entry else saved += entry
         return entry
     }
 
+    override suspend fun deleteEntry(id: Long) {
+        saved.removeAll { it.id == id }
+    }
+
     override suspend fun pruneEntriesBefore(cutoffEpochMillis: Long) {
-        saved.removeAll { it.createdAtEpochMillis < cutoffEpochMillis }
+        // Journal pages are permanent. Older tests may still call this; nothing is let go.
     }
 }
 

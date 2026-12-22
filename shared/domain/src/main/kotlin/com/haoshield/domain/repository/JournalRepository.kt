@@ -1,7 +1,6 @@
 package com.haoshield.domain.repository
 
 import com.haoshield.domain.model.JournalEntry
-import com.haoshield.domain.model.JournalRetention
 import kotlinx.coroutines.flow.Flow
 
 interface JournalRepository {
@@ -11,6 +10,11 @@ interface JournalRepository {
 
     suspend fun saveEntry(entry: JournalEntry): JournalEntry
 
-    /** Let go of entries written before [cutoffEpochMillis]. See [JournalRetention]. */
+    suspend fun deleteEntry(id: Long)
+
+    /**
+     * Kept for older callers. Journal pages are permanent until the person deletes them, so this
+     * no longer removes anything.
+     */
     suspend fun pruneEntriesBefore(cutoffEpochMillis: Long)
 }

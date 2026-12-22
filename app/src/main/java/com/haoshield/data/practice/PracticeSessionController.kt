@@ -7,6 +7,7 @@ import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.data.permission.ShieldPermissions
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.encouragement.EncouragementStore
+import com.haoshield.domain.repository.DayActivityStore
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.domain.practice.PracticeRoutine
@@ -64,6 +65,7 @@ class PracticeSessionController @Inject constructor(
     private val phoneQuiet: PhoneQuiet,
     private val ambientMusicPlayer: AmbientMusicPlayer,
     private val encouragement: EncouragementStore,
+    private val dayActivity: DayActivityStore,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -129,7 +131,9 @@ class PracticeSessionController @Inject constructor(
         }
         PracticePlayerService.start(context)
         // The day counts once the sitting has begun. Its length stays with the player.
-        encouragement.addSitting(clock.nowMillis())
+        val at = clock.nowMillis()
+        encouragement.addSitting(at)
+        dayActivity.addPractice(at)
     }
 
     /** Ends the practice now, from the screen or the lock screen. */

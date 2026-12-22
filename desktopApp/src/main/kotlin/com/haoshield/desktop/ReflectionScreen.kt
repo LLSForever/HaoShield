@@ -18,6 +18,9 @@ import com.haoshield.domain.Hao
 import com.haoshield.domain.model.EndedSessionSummary
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
+import com.haoshield.domain.model.JournalLibrary
+import com.haoshield.domain.model.NoteWriting
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -96,16 +99,41 @@ fun ReflectionScreen(
             text = "Keep this",
             enabled = written.isNotBlank(),
             onClick = {
-                val content = written.trim()
+                val content = NoteWriting.keep(written.trim())
                 scope.launch {
-                    graph.journalRepository.saveEntry(
-                        JournalEntry(
-                            content = content,
-                            createdAtEpochMillis = System.currentTimeMillis(),
-                            sessionId = summary.sessionId,
-                            type = JournalEntryType.REFLECTION,
-                        ),
+                    val now = System.currentTimeMillis()
+                    val existing = JournalLibrary.sessionPage(
+                        graph.journalRepository.observeEntries().first(),
+                        summary.sessionId,
                     )
+                    if (existing != null) {
+                        val body = existing.content.trim()
+                        val merged = if (body.isEmpty() || body.endsWith(content)) {
+                            if (body.isEmpty()) content else body
+                        } else {
+                            "$body\n\n$content"
+                        }
+                        graph.journalRepository.saveEntry(
+                            existing.copy(
+                                content = NoteWriting.keep(merged),
+                                type = JournalEntryType.JOURNAL,
+                                updatedAtEpochMillis = now,
+                            ),
+                        )
+                    } else {
+                        graph.journalRepository.saveEntry(
+                            JournalEntry(
+                                content = content,
+                                createdAtEpochMillis = now,
+                                sessionId = summary.sessionId,
+                                type = JournalEntryType.JOURNAL,
+                                title = JournalLibrary.titleFromIntention(
+                                    summary.intention ?: content,
+                                ).takeIf { it.isNotEmpty() },
+                                updatedAtEpochMillis = now,
+                            ),
+                        )
+                    }
                     graph.sessionManager.clearLastEndedSession()
                     onDone()
                 }

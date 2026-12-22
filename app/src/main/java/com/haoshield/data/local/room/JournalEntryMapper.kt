@@ -11,6 +11,8 @@ fun JournalEntryEntity.toDomain(): JournalEntry =
         sessionId = sessionId,
         type = runCatching { JournalEntryType.valueOf(type) }.getOrDefault(JournalEntryType.REFLECTION),
         unblockedPackageName = unblockedPackageName,
+        title = title,
+        updatedAtEpochMillis = if (updatedAtEpochMillis > 0L) updatedAtEpochMillis else createdAtEpochMillis,
     )
 
 fun JournalEntry.toEntity(): JournalEntryEntity =
@@ -21,4 +23,6 @@ fun JournalEntry.toEntity(): JournalEntryEntity =
         sessionId = sessionId,
         type = type.name,
         unblockedPackageName = unblockedPackageName,
+        title = title,
+        updatedAtEpochMillis = updatedAtEpochMillis,
     )

@@ -1,14 +1,9 @@
 package com.haoshield.domain.model
 
 /**
- * The journal keeps a season, not an archive.
- *
- * Entries are written at moments of friction — passing a boundary, ending early, closing a
- * session — and their worth is in the writing, not in accumulating. Left to grow, the journal
- * becomes a ledger to scroll and manage, which is the hoarding logic this app exists to resist.
- *
- * So entries dim as they age and are let go after [RETAIN_MILLIS]. The fade is the point: words
- * visibly pass rather than silently disappearing overnight.
+ * Reflections once kept written notes for a season. The Journal library now keeps pages until
+ * the person deletes them. The fade curve remains for any surface that still wants older words
+ * to recede rather than vanish overnight; library pages themselves stay at full strength.
  */
 object JournalRetention {
     const val RETAIN_MILLIS: Long = 30L * 24 * 60 * 60 * 1_000

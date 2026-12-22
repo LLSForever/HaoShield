@@ -4,6 +4,8 @@ import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.model.EndedSessionSummary
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
+import com.haoshield.domain.model.JournalLibrary
+import com.haoshield.domain.model.NoteWriting
 import com.haoshield.domain.model.Session
 import com.haoshield.domain.model.SessionEndMethod
 import com.haoshield.domain.model.SessionEndResult
@@ -131,13 +133,15 @@ class SessionManagerImpl @Inject constructor(
             resuspendAfterMillis = UnblockPolicy.UNBLOCK_WINDOW_MILLIS,
         )
 
+        val keptNote = NoteWriting.keep(journalNote.trim())
         journalRepository.saveEntry(
             JournalEntry(
-                content = journalNote,
+                content = keptNote,
                 createdAtEpochMillis = clock.nowMillis(),
                 sessionId = current.session.id,
                 type = JournalEntryType.UNBLOCK,
                 unblockedPackageName = packageName,
+                title = JournalLibrary.titleFromIntention(keptNote).takeIf { it.isNotEmpty() },
             ),
         )
 
@@ -149,9 +153,16 @@ class SessionManagerImpl @Inject constructor(
 
     override suspend fun setSessionIntention(intention: String) {
         val current = sessionState.value ?: return
-        val trimmed = intention.trim().take(INTENTION_MAX_LENGTH)
+        val trimmed = NoteWriting.keep(intention.trim())
+        if (trimmed.isEmpty()) return
         sessionState.value = current.copy(session = current.session.copy(intention = trimmed))
         sessionPreferencesDataStore.persistIntention(trimmed)
+        keepSessionJournal(
+            sessionId = current.session.id,
+            title = JournalLibrary.titleFromIntention(trimmed),
+            content = trimmed,
+            now = clock.nowMillis(),
+        )
     }
 
     override fun getLastEndedSession(): EndedSessionSummary? = lastEndedSession
@@ -257,12 +268,14 @@ class SessionManagerImpl @Inject constructor(
             return SessionEndResult.Failed("An intention note is required.")
         }
 
+        val keptNote = NoteWriting.keep(note.trim())
         journalRepository.saveEntry(
             JournalEntry(
-                content = note,
+                content = keptNote,
                 createdAtEpochMillis = clock.nowMillis(),
                 sessionId = current.session.id,
                 type = JournalEntryType.EMERGENCY_EXIT,
+                title = JournalLibrary.titleFromIntention(keptNote).takeIf { it.isNotEmpty() },
             ),
         )
 
@@ -310,6 +323,41 @@ class SessionManagerImpl @Inject constructor(
         return endedSession
     }
 
+    /**
+     * An intention is the first page of the sitting's journal entry. If a page for this session
+     * already exists, the intention becomes its title and, when the body is still empty, its
+     * opening words.
+     */
+    private suspend fun keepSessionJournal(
+        sessionId: Long,
+        title: String,
+        content: String,
+        now: Long,
+    ) {
+        val existing = JournalLibrary.sessionPage(journalRepository.observeEntries().first(), sessionId)
+        if (existing == null) {
+            journalRepository.saveEntry(
+                JournalEntry(
+                    content = content,
+                    createdAtEpochMillis = now,
+                    sessionId = sessionId,
+                    type = JournalEntryType.JOURNAL,
+                    title = title.takeIf { it.isNotEmpty() },
+                    updatedAtEpochMillis = now,
+                ),
+            )
+            return
+        }
+        journalRepository.saveEntry(
+            existing.copy(
+                title = existing.title?.takeIf { it.isNotBlank() } ?: title.takeIf { it.isNotEmpty() },
+                content = existing.content.ifBlank { content },
+                type = JournalEntryType.JOURNAL,
+                updatedAtEpochMillis = now,
+            ),
+        )
+    }
+
     private fun startTimer(startedAtEpochMillis: Long) {
         stopTimer()
         timerJob = applicationScope.launch {
@@ -329,7 +377,6 @@ class SessionManagerImpl @Inject constructor(
 
     private companion object {
         const val TIMER_TICK_MILLIS = 1_000L
-        const val INTENTION_MAX_LENGTH = 120
         // Below this, an intention-less session ends without a reflection prompt.
         const val REFLECTION_MIN_DURATION_MILLIS = 10 * 60 * 1_000L
         // A restored session older than this is treated as stale rather than resurrected.

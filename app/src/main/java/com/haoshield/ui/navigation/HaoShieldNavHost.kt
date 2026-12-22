@@ -25,6 +25,8 @@ import com.haoshield.ui.onboarding.GettingStartedScreen
 import com.haoshield.ui.onboarding.ReadingLanguageScreen
 import com.haoshield.ui.onboarding.WayInScreen
 import com.haoshield.ui.onboarding.WhatFalunDafaScreen
+import com.haoshield.ui.journal.JournalEditorScreen
+import com.haoshield.ui.journal.JournalLibraryScreen
 import com.haoshield.ui.journal.JournalScreen
 import com.haoshield.ui.journal.UnblockAppScreen
 import com.haoshield.ui.launcher.AppsScreen
@@ -205,6 +207,11 @@ fun HaoShieldNavHost(
                 onNavigateToPractice = {
                     navController.navigate(Route.Practice.path) { launchSingleTop = true }
                 },
+                onNavigateToJournal = {
+                    navController.navigate(Route.JournalLibrary.createRoute(fromSession = true)) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(
@@ -241,6 +248,37 @@ fun HaoShieldNavHost(
         }
         composable(Route.Journal.path) {
             JournalScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenLibrary = {
+                    navController.navigate(Route.JournalLibrary.createRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(
+            route = Route.JournalLibrary.path,
+            arguments = listOf(
+                navArgument(Route.JournalLibrary.ARG_FROM_SESSION) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
+        ) {
+            JournalLibraryScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEntry = { id ->
+                    navController.navigate(Route.JournalEditor.createRoute(id))
+                },
+            )
+        }
+        composable(
+            route = Route.JournalEditor.path,
+            arguments = listOf(
+                navArgument(Route.JournalEditor.ARG_ENTRY_ID) { type = NavType.LongType },
+            ),
+        ) {
+            JournalEditorScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }

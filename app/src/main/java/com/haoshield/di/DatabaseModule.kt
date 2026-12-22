@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.haoshield.data.local.room.HaoShieldDatabase
 import com.haoshield.data.local.room.JournalEntryDao
+import com.haoshield.data.local.room.MIGRATION_1_2
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,7 +24,7 @@ object DatabaseModule {
             context,
             HaoShieldDatabase::class.java,
             "hao_shield.db",
-        ).build()
+        ).addMigrations(MIGRATION_1_2).build()
 
     @Provides
     fun provideJournalEntryDao(database: HaoShieldDatabase): JournalEntryDao =

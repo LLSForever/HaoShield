@@ -35,17 +35,24 @@ class DesktopJournalRepository(private val file: File) : JournalRepository {
         } else {
             entry
         }
-        entries.value = entries.value + saved
-        writeToDisk(entries.value)
+        val current = entries.value.toMutableList()
+        val index = current.indexOfFirst { it.id == saved.id }
+        if (index >= 0) current[index] = saved else current += saved
+        entries.value = current
+        writeToDisk(current)
         saved
     }
 
-    override suspend fun pruneEntriesBefore(cutoffEpochMillis: Long) = writeLock.withLock {
-        val kept = entries.value.filter { it.createdAtEpochMillis >= cutoffEpochMillis }
+    override suspend fun deleteEntry(id: Long) = writeLock.withLock {
+        val kept = entries.value.filterNot { it.id == id }
         if (kept.size != entries.value.size) {
             entries.value = kept
             writeToDisk(kept)
         }
+    }
+
+    override suspend fun pruneEntriesBefore(cutoffEpochMillis: Long) {
+        // Journal pages stay until the person deletes them.
     }
 
     private fun readFromDisk(): List<JournalEntry> {
@@ -67,15 +74,17 @@ class DesktopJournalRepository(private val file: File) : JournalRepository {
         }
     }
 
-    // id \t createdAt \t sessionId \t type \t unblocked \t content — content last, with its
-    // newlines and tabs escaped, so a multi-line reflection still occupies exactly one line.
+    // id \t createdAt \t sessionId \t type \t unblocked \t updatedAt \t title \t content
+    // Older files omitted updatedAt and title; decode still reads those six-column lines.
     private fun encode(entry: JournalEntry): String = listOf(
         entry.id.toString(),
         entry.createdAtEpochMillis.toString(),
         entry.sessionId?.toString().orEmpty(),
         entry.type.name,
         entry.unblockedPackageName.orEmpty(),
-        entry.content.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t"),
+        entry.updatedAtEpochMillis.toString(),
+        escape(entry.title.orEmpty()),
+        escape(entry.content),
     ).joinToString("\t")
 
     private fun decode(line: String): JournalEntry? {
@@ -83,15 +92,29 @@ class DesktopJournalRepository(private val file: File) : JournalRepository {
         val parts = line.split("\t")
         if (parts.size < 6) return null
 
+        val created = parts[1].toLongOrNull() ?: return null
+        val modern = parts.size >= 8
+        val content = if (modern) {
+            unescape(parts.drop(7).joinToString("\t"))
+        } else {
+            unescape(parts.drop(5).joinToString("\t"))
+        }
         return JournalEntry(
             id = parts[0].toLongOrNull() ?: return null,
-            createdAtEpochMillis = parts[1].toLongOrNull() ?: return null,
+            createdAtEpochMillis = created,
             sessionId = parts[2].toLongOrNull(),
             type = runCatching { JournalEntryType.valueOf(parts[3]) }
                 .getOrDefault(JournalEntryType.REFLECTION),
             unblockedPackageName = parts[4].takeIf(String::isNotBlank),
-            content = parts.drop(5).joinToString("\t")
-                .replace("\\t", "\t").replace("\\n", "\n").replace("\\\\", "\\"),
+            updatedAtEpochMillis = if (modern) parts[5].toLongOrNull() ?: created else created,
+            title = if (modern) unescape(parts[6]).takeIf { it.isNotBlank() } else null,
+            content = content,
         )
     }
+
+    private fun escape(value: String): String =
+        value.replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t")
+
+    private fun unescape(value: String): String =
+        value.replace("\\t", "\t").replace("\\n", "\n").replace("\\\\", "\\")
 }
