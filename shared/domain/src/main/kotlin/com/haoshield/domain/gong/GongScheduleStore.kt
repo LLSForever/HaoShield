@@ -24,6 +24,9 @@ interface GongScheduleStore {
     /** Sittings someone has asked to keep quiet. Keys from [GongSitting.key]. */
     suspend fun silencedSittings(): Set<String>
 
+    /** The same set, as it changes, so a page can leave a silenced sitting at once. */
+    fun observeSilencedSittings(): Flow<Set<String>>
+
     /** Keeps the rest of one sitting quiet. Keys for sittings long past are let go. */
     suspend fun silence(sittingKey: String, pruneBeforeEpochMillis: Long)
 

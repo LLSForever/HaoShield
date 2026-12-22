@@ -85,10 +85,10 @@ import kotlinx.coroutines.delay
 
 /**
  * The gong page. Empty paper, a faint 好, and one brushed ensō: press it and a sitting of the
- * chosen schedule starts now, the circle drawing itself closed as the sitting runs. The timetable
- * carries on around it untouched. Everything else waits behind the mark in the corner. A tap on
- * empty paper rests the screen, the same way protected time does; the sitting and its gongs keep
- * going in the dark.
+ * chosen schedule starts now, the circle drawing itself closed as the sitting runs. Opening the
+ * page while a sitting is already under way — begun here, or by the timetable — shows that same
+ * live clock. Everything else waits behind the mark in the corner. A tap on empty paper rests
+ * the screen, the same way protected time does; the sitting and its gongs keep going in the dark.
  */
 @Composable
 fun GongTimerScreen(
@@ -195,7 +195,7 @@ fun GongTimerScreen(
             Spacer(modifier = Modifier.weight(1.15f))
 
             // The next scheduled gong stays a faint line at the foot, and withdraws while a
-            // sitting started by hand is the one thing on the page.
+            // sitting is the one thing on the page.
             if (!uiState.running) {
                 uiState.nextRing?.let { ring ->
                     val schedule = uiState.schedules.firstOrNull { it.id == ring.sitting.scheduleId }

@@ -8,6 +8,7 @@ import com.haoshield.data.gong.GongAlarmScheduler
 import com.haoshield.data.gong.GongRepository
 import com.haoshield.domain.repository.DayActivityStore
 import com.haoshield.domain.service.Clock
+import com.haoshield.domain.gong.GongExtraSitting
 import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRing
 import com.haoshield.domain.gong.GongSchedule
@@ -30,7 +31,7 @@ data class GongTimerUiState(
     val schedules: List<GongSchedule> = emptyList(),
     /** The schedule whose shape the play button plays. */
     val chosen: GongSchedule? = null,
-    /** The sitting started by hand, while it runs. */
+    /** The sitting under way, whether started by hand or by the timetable. */
     val progress: GongSittingProgress? = null,
     val playing: GongSchedule? = null,
     val nextRing: GongRing? = null,
@@ -41,7 +42,8 @@ data class GongTimerUiState(
 
 /**
  * The gong page: one play button for a sitting now, the timetable carrying on around it, and the
- * schedules behind a menu.
+ * schedules behind a menu. Opening the page while a sitting is already under way shows that
+ * sitting's live clock, the same as one begun here.
  */
 @HiltViewModel
 class GongTimerViewModel @Inject constructor(
@@ -72,30 +74,39 @@ class GongTimerViewModel @Inject constructor(
     val uiState: StateFlow<GongTimerUiState> = combine(
         repository.observeSchedules(),
         repository.observeExtraSitting(),
+        repository.observeSilencedSittings(),
         chosenId,
         ringsOnTime,
-        clock,
-    ) { schedules, extra, chosen, onTime, now ->
-        val playing = extra?.let { e -> schedules.firstOrNull { it.id == e.scheduleId } }
-        val progress = if (extra != null && playing != null) {
-            GongPlanner.extraProgress(extra, playing, now)
-        } else {
-            null
+    ) { schedules, extra, silenced, chosen, onTime ->
+        GongTimerSnapshot(schedules, extra, silenced, chosen, onTime)
+    }.combine(clock) { snapshot, now ->
+        val phoneZone = ZoneId.systemDefault()
+        val progress = GongPlanner.activeProgress(
+            schedules = snapshot.schedules,
+            now = now,
+            phoneZone = phoneZone,
+            silencedSittings = snapshot.silenced,
+            extra = snapshot.extra,
+        )
+        val playing = progress?.let { p ->
+            snapshot.schedules.firstOrNull { it.id == p.sitting.scheduleId }
         }
         GongTimerUiState(
             loaded = true,
-            schedules = schedules,
-            chosen = schedules.firstOrNull { it.id == chosen }
+            schedules = snapshot.schedules,
+            chosen = snapshot.schedules.firstOrNull { it.id == snapshot.chosen }
                 ?: playing.takeIf { progress != null }
-                ?: defaultChoice(schedules),
+                ?: defaultChoice(snapshot.schedules),
             progress = progress,
             playing = playing.takeIf { progress != null },
             nextRing = GongPlanner.nextRings(
-                schedules = schedules,
+                schedules = snapshot.schedules,
                 after = now,
-                phoneZone = ZoneId.systemDefault(),
+                phoneZone = phoneZone,
+                silencedSittings = snapshot.silenced,
+                extra = snapshot.extra,
             ).firstOrNull(),
-            ringsOnTime = onTime,
+            ringsOnTime = snapshot.ringsOnTime,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GongTimerUiState())
 
@@ -122,12 +133,21 @@ class GongTimerViewModel @Inject constructor(
     }
 
     fun onStop() {
-        viewModelScope.launch { repository.stopExtraSitting() }
+        val sitting = uiState.value.progress?.sitting ?: return
+        viewModelScope.launch { repository.stopActiveSitting(sitting) }
     }
 
     fun onToggle(schedule: GongSchedule, enabled: Boolean) {
         viewModelScope.launch { repository.save(schedule.copy(enabled = enabled)) }
     }
+
+    private data class GongTimerSnapshot(
+        val schedules: List<GongSchedule>,
+        val extra: GongExtraSitting?,
+        val silenced: Set<String>,
+        val chosen: String?,
+        val ringsOnTime: Boolean,
+    )
 
     private companion object {
         const val KEY_CHOSEN = "chosen"
@@ -138,4 +158,3 @@ class GongTimerViewModel @Inject constructor(
             schedules.firstOrNull { it.segments.isNotEmpty() } ?: schedules.firstOrNull()
     }
 }
-

@@ -171,8 +171,21 @@ object GongPlanner {
         extra: GongExtraSitting,
         schedule: GongSchedule,
         now: Instant,
+    ): GongSittingProgress? = progress(extra.sittingOf(schedule), schedule, now)
+
+    /**
+     * Where [sitting] stands at [now] in the shape of [schedule]: which part is under way and
+     * how long is left of it and of the whole. Null before it starts, once it is over, or when
+     * the schedule has no parts to sit through.
+     */
+    fun progress(
+        sitting: GongSitting,
+        schedule: GongSchedule,
+        now: Instant,
     ): GongSittingProgress? {
-        val sitting = extra.sittingOf(schedule)
+        if (schedule.segments.isEmpty()) return null
+        val total = Duration.between(sitting.start, sitting.end)
+        if (total.isZero || total.isNegative) return null
         if (!now.isBefore(sitting.end) || now.isBefore(sitting.start)) return null
         val elapsed = Duration.between(sitting.start, now)
         var partStart = Duration.ZERO
@@ -185,8 +198,7 @@ object GongPlanner {
                     partCount = schedule.segments.size,
                     partRemaining = partEnd.minus(elapsed),
                     totalRemaining = Duration.between(now, sitting.end),
-                    fraction = elapsed.toMillis().toFloat() /
-                        Duration.between(sitting.start, sitting.end).toMillis(),
+                    fraction = elapsed.toMillis().toFloat() / total.toMillis(),
                 )
             }
             partStart = partEnd
@@ -206,6 +218,34 @@ object GongPlanner {
         return sittingsAround(schedule, now, now, phoneZone)
             .map { it.second }
             .firstOrNull { !it.start.isAfter(now) && it.end.isAfter(now) }
+    }
+
+    /**
+     * The sitting the gong page should show at [now]: a sitting started by hand if one is still
+     * running, otherwise the first scheduled sitting that has begun and not been silenced.
+     * Progress is read from that sitting's own start, so opening the page mid-way shows the
+     * same live clock as a sitting begun on the page.
+     */
+    fun activeProgress(
+        schedules: List<GongSchedule>,
+        now: Instant,
+        phoneZone: ZoneId,
+        silencedSittings: Set<String> = emptySet(),
+        extra: GongExtraSitting? = null,
+    ): GongSittingProgress? {
+        extra?.let { started ->
+            val schedule = schedules.firstOrNull { it.id == started.scheduleId } ?: return@let
+            val sitting = started.sittingOf(schedule)
+            if (sitting.key !in silencedSittings) {
+                progress(sitting, schedule, now)?.let { return it }
+            }
+        }
+        schedules.forEach { schedule ->
+            val sitting = sittingInProgress(schedule, now, phoneZone) ?: return@forEach
+            if (sitting.key in silencedSittings) return@forEach
+            progress(sitting, schedule, now)?.let { return it }
+        }
+        return null
     }
 
     /**
