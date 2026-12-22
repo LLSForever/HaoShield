@@ -127,7 +127,7 @@ class SessionNotificationService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val intention = active?.intention?.takeIf { it.isNotBlank() }
+        val intention = active?.intention?.takeIf { it.isNotBlank() }?.lineSequence()?.firstOrNull()?.take(80)
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_hao)
             .setContentTitle(getString(R.string.notification_session_title))

@@ -24,12 +24,7 @@ import com.haoshield.ui.journal.toUiModel
 import com.haoshield.ui.theme.HaoTheme
 
 /**
- * What was written down, newest first, under the day it was written.
- *
- * Writing belongs during protected time and on the end-of-session reflection, not on this page.
- * Entries stay for a season — the same retention the phone applies, since the rule lives in the
- * domain and neither app decides it alone. Nothing here is editable: a journal you can go back
- * and tidy is a journal you will argue with.
+ * What was written down, newest first. Pages stay until the person deletes them.
  */
 @Composable
 fun JournalScreen(graph: DesktopGraph, onBack: () -> Unit) {
@@ -44,13 +39,13 @@ fun JournalScreen(graph: DesktopGraph, onBack: () -> Unit) {
         HaoBackLink(onClick = onBack)
 
         Text(
-            text = "Reflections",
+            text = "Journal",
             style = HaoTheme.type.heading,
             color = HaoTheme.colors.ink,
             modifier = Modifier.padding(top = HaoTheme.spacing.sm),
         )
         Text(
-            text = "Kept for a season, then let go.",
+            text = "Kept until you choose to let a page go.",
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkSoft,
             modifier = Modifier.padding(top = HaoTheme.spacing.xs, bottom = HaoTheme.spacing.md),

@@ -354,15 +354,20 @@ class SessionManagerImplTest {
 
         assertEquals("time with family", manager.getActiveSession()?.intention)
         assertEquals("time with family", store.current?.session?.intention)
+        assertEquals("time with family", journal.saved.single().content)
+        assertEquals("time with family", journal.saved.single().title)
     }
 
     @Test
-    fun `an intention cannot run away with the screen`() = scenario {
+    fun `an intention can grow past a sentence into a journal page`() = scenario {
         manager.startSession(SessionMode.SOFTWARE)
-        manager.setSessionIntention("x".repeat(500))
+        val written = "x".repeat(500)
+        manager.setSessionIntention(written)
 
         val kept = manager.getActiveSession()?.intention.orEmpty()
-        assertTrue("an intention should stay a sentence, not an essay", kept.length <= 120)
+        assertEquals(written, kept)
+        assertEquals(written, journal.saved.single().content)
+        assertEquals(JournalEntryType.JOURNAL, journal.saved.single().type)
     }
 
     @Test

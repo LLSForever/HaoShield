@@ -10,6 +10,7 @@ import com.haoshield.data.reader.ChapterLoad
 import com.haoshield.data.reader.ReaderRepository
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.encouragement.EncouragementStore
+import com.haoshield.domain.repository.DayActivityStore
 import com.haoshield.domain.reader.PlaceFingerprint
 import com.haoshield.domain.reader.PlaceResolver
 import com.haoshield.domain.reader.ReaderBlock
@@ -64,6 +65,7 @@ class ReaderViewModel @Inject constructor(
     private val clock: Clock,
     private val sessionSound: SessionSound,
     private val encouragement: EncouragementStore,
+    private val dayActivity: DayActivityStore,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -127,7 +129,10 @@ class ReaderViewModel @Inject constructor(
         val elapsed = clock.nowMillis() - from
         if (elapsed < 1_000L) return
         val at = clock.nowMillis()
-        appScope.launch { encouragement.addReading(elapsed, at) }
+        appScope.launch {
+            encouragement.addReading(elapsed, at)
+            dayActivity.addReading(elapsed, at)
+        }
     }
 
     fun syncSound() {

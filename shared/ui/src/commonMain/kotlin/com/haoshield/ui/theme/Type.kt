@@ -86,6 +86,10 @@ data class HaoTypography(
     val caption: TextStyle,
     /** Small all-caps section labels. Used sparingly. */
     val label: TextStyle,
+    /** A journal page's title, set like a chapter heading. */
+    val journalTitle: TextStyle,
+    /** A journal page's body, Inter at a relaxed book leading. */
+    val journalBody: TextStyle,
 )
 
 val DefaultHaoTypography = HaoTypography(
@@ -172,6 +176,20 @@ val DefaultHaoTypography = HaoTypography(
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 1.2.sp, // 0.1em — the classical rule for letterspaced capitals
+        lineHeightStyle = Trim,
+    ),
+    journalTitle = TextStyle(
+        fontFamily = NotoSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 26.sp,
+        lineHeight = 34.sp,
+        lineHeightStyle = Trim,
+    ),
+    journalBody = TextStyle(
+        fontFamily = Inter,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 26.sp,
         lineHeightStyle = Trim,
     ),
 )

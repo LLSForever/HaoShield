@@ -135,10 +135,10 @@ class DesktopReflectionTest {
         fixture.sessions.clearLastEndedSession()
 
         val kept = fixture.journal.observeEntries().first()
-        assertEquals(1, kept.size)
-        assertEquals("Easier than I expected.", kept.single().content)
-        assertEquals(JournalEntryType.REFLECTION, kept.single().type)
-        assertEquals(summary.sessionId, kept.single().sessionId)
+        assertEquals(2, kept.size)
+        assertEquals("sit with it", kept.first { it.type == JournalEntryType.JOURNAL }.content)
+        assertEquals("Easier than I expected.", kept.first { it.type == JournalEntryType.REFLECTION }.content)
+        assertEquals(summary.sessionId, kept.first { it.type == JournalEntryType.REFLECTION }.sessionId)
         assertNull("having answered once, it must not ask again", fixture.sessions.getLastEndedSession())
     }
 
@@ -153,9 +153,9 @@ class DesktopReflectionTest {
 
         assertNull(fixture.sessions.getLastEndedSession())
         assertEquals(
-            "declining writes nothing down",
-            emptyList<JournalEntry>(),
-            fixture.journal.observeEntries().first(),
+            "the intention is already a kept page; declining adds nothing more",
+            listOf("rest"),
+            fixture.journal.observeEntries().first().map { it.content },
         )
     }
 }

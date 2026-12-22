@@ -2,6 +2,8 @@ package com.haoshield.data.websites
 
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
+import com.haoshield.domain.model.JournalLibrary
+import com.haoshield.domain.model.NoteWriting
 import com.haoshield.domain.model.UnblockPolicy
 import com.haoshield.domain.repository.JournalRepository
 import com.haoshield.domain.service.Clock
@@ -76,13 +78,16 @@ class WebsiteGate @Inject constructor(
     suspend fun allow(site: String, note: String): Result<Unit> = runCatching {
         require(note.isNotBlank()) { "Please write a short intention note." }
         val now = clock.nowMillis()
+        val kept = NoteWriting.keep(note.trim())
         journalRepository.saveEntry(
             JournalEntry(
-                content = note.trim(),
+                content = kept,
                 createdAtEpochMillis = now,
                 sessionId = sessionManager.getActiveSession()?.id,
                 type = JournalEntryType.UNBLOCK,
                 unblockedPackageName = keyFor(site),
+                title = JournalLibrary.titleFromIntention(kept).takeIf { it.isNotEmpty() },
+                updatedAtEpochMillis = now,
             ),
         )
         store.addPass(site, now + UnblockPolicy.UNBLOCK_WINDOW_MILLIS, now)

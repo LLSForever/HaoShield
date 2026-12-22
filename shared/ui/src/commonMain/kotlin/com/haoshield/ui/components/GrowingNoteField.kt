@@ -34,7 +34,7 @@ fun GrowingNoteField(
     HaoTextField(
         value = value,
         onValueChange = { next ->
-            if (next.length <= NoteWriting.MAX_CHARS) onValueChange(next)
+            if (NoteWriting.allows(next)) onValueChange(next)
         },
         modifier = modifier,
         placeholder = placeholder,

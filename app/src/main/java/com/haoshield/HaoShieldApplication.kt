@@ -8,7 +8,9 @@ import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.data.service.SessionNotificationService
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.model.WayIn
+import com.haoshield.domain.repository.DayActivityStore
 import com.haoshield.domain.repository.SettingsRepository
+import com.haoshield.domain.service.Clock
 import com.haoshield.domain.service.SessionManager
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -37,6 +39,10 @@ class HaoShieldApplication : Application() {
 
     @Inject lateinit var practiceSessionController: PracticeSessionController
 
+    @Inject lateinit var dayActivityStore: DayActivityStore
+
+    @Inject lateinit var clock: Clock
+
     override fun onCreate() {
         super.onCreate()
 
@@ -56,6 +62,23 @@ class HaoShieldApplication : Application() {
 
         // Do Not Disturb, when chosen in Settings, follows the session the same way.
         doNotDisturb.start(applicationScope)
+
+        // Protected time belongs on the day's card once the sitting ends.
+        applicationScope.launch {
+            var startedAt: Long? = null
+            sessionManager.observeSessionState().collect { state ->
+                if (state != null) {
+                    startedAt = state.session.startedAtEpochMillis
+                } else {
+                    val began = startedAt
+                    startedAt = null
+                    if (began != null) {
+                        val ended = clock.nowMillis()
+                        dayActivityStore.addProtected((ended - began).coerceAtLeast(0L), ended)
+                    }
+                }
+            }
+        }
 
         // The gong's next alarm, set again on every launch: a force-stop or a restore clears
         // alarms without telling the app, and opening the app is the moment to put that right.

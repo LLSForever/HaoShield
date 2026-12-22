@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.gong.GongAlarmScheduler
 import com.haoshield.data.gong.GongRepository
+import com.haoshield.domain.repository.DayActivityStore
+import com.haoshield.domain.service.Clock
 import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRing
 import com.haoshield.domain.gong.GongSchedule
@@ -45,6 +47,8 @@ class GongTimerViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val repository: GongRepository,
     private val scheduler: GongAlarmScheduler,
+    private val dayActivity: DayActivityStore,
+    private val sessionClock: Clock,
 ) : ViewModel() {
 
     private val ringsOnTime = MutableStateFlow(scheduler.canRingOnTime())
@@ -104,7 +108,10 @@ class GongTimerViewModel @Inject constructor(
 
     fun onPlay() {
         val chosen = uiState.value.chosen ?: return
-        viewModelScope.launch { repository.startExtraSitting(chosen.id) }
+        viewModelScope.launch {
+            repository.startExtraSitting(chosen.id)
+            dayActivity.addGong(sessionClock.nowMillis())
+        }
     }
 
     fun onStop() {

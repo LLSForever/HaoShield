@@ -75,11 +75,10 @@ written sentence about why, and lasts fifteen minutes, after which the boundary 
 returns. Passing through is a renewal of intention, not a toll paid once. The sentence is
 kept in Reflections against the app it was written for.
 
-And Reflections keeps a season, not an archive. The words under the eye stay fully present;
-older entries recede as they fall down the page, and anything past thirty days is let go —
-because a journal left to grow becomes a ledger to scroll and manage, which is the hoarding
-logic this app exists to resist. The encouragement band above the season is not a tally of
-those entries. Writing belongs during protected time and when a time ends, not on this page.
+Reflections is a quiet look at the days: a reading stroke that stays visible, and one card
+for each day of practice or quiet time. The Journal library keeps written pages — intentions,
+session notes, and pages begun by hand — until the person chooses to let one go. The
+encouragement band is not a tally of those pages.
 
 ## What the app refuses
 
@@ -105,7 +104,7 @@ those entries. Writing belongs during protected time and when a time ends, not o
 ## The shape of the repository
 
 - [shared/domain](shared/domain) — the principle, platform-free: session rules, the
-  Shield token, the unblock policy, the journal's season, and practices with their
+  Shield token, the unblock policy, the kept journal, and practices with their
   presets. Pure Kotlin, no Android.
 - [shared/data](shared/data) — session management and stores built on those rules, and
   the reader's page parser. No book text is kept in this repository; the phone fetches it.

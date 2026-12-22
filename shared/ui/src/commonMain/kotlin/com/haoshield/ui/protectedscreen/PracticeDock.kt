@@ -15,16 +15,18 @@ import androidx.compose.ui.unit.dp
 import com.haoshield.ui.theme.HaoTheme
 
 /**
- * A small tab on the lower left of a running session, for the three practice methods.
- * Shown only on the practice path: the quiet path and the learn-more path keep these closed.
+ * A small tab on the lower left of a running session. The practice path keeps Read, Gong and
+ * Practise, with Journal last. The quiet path and the learn-more path show Journal alone.
  */
 @Composable
 fun PracticeDock(
     onRead: () -> Unit,
     onGong: () -> Unit,
     onPractice: () -> Unit,
+    onJournal: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    showsPracticeTools: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -32,9 +34,12 @@ fun PracticeDock(
             .background(HaoTheme.colors.paperRaised)
             .padding(vertical = HaoTheme.spacing.sm, horizontal = HaoTheme.spacing.md),
     ) {
-        DockLink("Read", enabled, onRead)
-        DockLink("Gong", enabled, onGong)
-        DockLink("Practise", enabled, onPractice)
+        if (showsPracticeTools) {
+            DockLink("Read", enabled, onRead)
+            DockLink("Gong", enabled, onGong)
+            DockLink("Practise", enabled, onPractice)
+        }
+        DockLink("Journal", enabled, onJournal)
     }
 }
 

@@ -17,7 +17,6 @@ import com.haoshield.desktop.data.NoStrictBlocking
 import com.haoshield.desktop.audio.DesktopAmbientMusicPlayer
 import com.haoshield.desktop.audio.DesktopSessionMusicCache
 import com.haoshield.desktop.data.WindowsBlockedAppPresets
-import com.haoshield.domain.model.JournalRetention
 import com.haoshield.domain.repository.BlockingRepository
 import com.haoshield.domain.repository.JournalRepository
 import com.haoshield.domain.repository.SessionRepository
@@ -106,13 +105,5 @@ class DesktopGraph(directory: File = DesktopPreferences.appDirectory()) {
 
     fun start() {
         blocker.start()
-
-        // The journal keeps a season, not an archive. Nothing else would ever let anything go, and
-        // a journal that only grows becomes the ledger this app exists to resist.
-        applicationScope.launch {
-            journalRepository.pruneEntriesBefore(
-                clock.nowMillis() - JournalRetention.RETAIN_MILLIS,
-            )
-        }
     }
 }

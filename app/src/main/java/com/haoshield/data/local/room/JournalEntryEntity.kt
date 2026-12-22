@@ -12,4 +12,6 @@ data class JournalEntryEntity(
     val sessionId: Long?,
     val type: String,
     val unblockedPackageName: String?,
+    val title: String? = null,
+    val updatedAtEpochMillis: Long = createdAtEpochMillis,
 )

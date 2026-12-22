@@ -423,7 +423,7 @@ private fun AtRest(
     )
 
     HaoTextLink(
-        text = "Reflections",
+        text = "Journal",
         onClick = onReadJournal,
         color = HaoTheme.colors.inkSoft,
         modifier = Modifier.padding(top = HaoTheme.spacing.md),
