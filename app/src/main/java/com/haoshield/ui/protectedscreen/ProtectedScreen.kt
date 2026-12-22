@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -121,7 +122,7 @@ fun ProtectedScreen(
 
     // Insets sit on the children rather than the root, so the resting surface can cover the status
     // and navigation bars too. (EmergencyExitPanel already applies its own.)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             // A swipe up opens the intention field, a swipe down puts it away. Before the tap
@@ -174,6 +175,15 @@ fun ProtectedScreen(
             showRestHint = false
         }
 
+        // Four dock names need a taller lower-left corner than the old three-line tab. On a
+        // short or narrow phone the burner comes back toward its drawn 120×180 size, and the
+        // still centre sits a little higher, so the labels, the incense, End, and the music
+        // mark each keep their own paper.
+        val compact = maxWidth < 400.dp || maxHeight < 740.dp
+        val incenseWidth = if (compact) 120.dp else 156.dp
+        val incenseHeight = if (compact) 180.dp else 234.dp
+        val dockClearsEnd = compact
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -188,7 +198,7 @@ fun ProtectedScreen(
             // half room to breathe. While writing, the space above the field collapses and the
             // counterweight below it grows, so the field settles in the upper third of what the
             // keyboard leaves visible — its own place, not wherever the keyboard shoves it.
-            Spacer(modifier = Modifier.weight(lerp(0.35f, 0.8f, stillness)))
+            Spacer(modifier = Modifier.weight(lerp(if (compact) 0.28f else 0.35f, 0.8f, stillness)))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -225,15 +235,15 @@ fun ProtectedScreen(
 
                 // Incense below the clock — time passing without being counted. Faint, and it
                 // withdraws with the rest of the still centre while an intention is written.
-                // Drawn half again over its intrinsic 120×180dp: with the quotes gone and the
-                // intention field tucked behind a swipe, the burner is the screen's one picture
-                // and the thread of smoke has room to be a line.
+                // The burner is the screen's one picture. On a short or narrow phone it sits
+                // nearer its drawn 120×180 size, so the lower-left names and the bottom controls
+                // keep a clear margin of paper around it.
                 Image(
                     painter = painterResource(R.drawable.ill_session_incense),
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(top = HaoTheme.spacing.lg)
-                        .size(width = 180.dp, height = 270.dp),
+                        .padding(top = if (compact) HaoTheme.spacing.md else HaoTheme.spacing.lg)
+                        .size(width = incenseWidth, height = incenseHeight),
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
                 )
@@ -245,7 +255,7 @@ fun ProtectedScreen(
             }
 
             // Open water below the still centre. Its weight keeps the clock where it was.
-            Spacer(modifier = Modifier.weight(lerp(0.35f, 1.2f, stillness)))
+            Spacer(modifier = Modifier.weight(lerp(if (compact) 0.48f else 0.35f, 1.2f, stillness)))
 
             // The field to name the time, faded up from below by a swipe — the one thing that
             // stays present while writing.
@@ -321,7 +331,9 @@ fun ProtectedScreen(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = HaoTheme.spacing.xxl),
                 ) {
                     uiState.endSessionHint?.let { hint ->
                         Text(
@@ -388,12 +400,17 @@ fun ProtectedScreen(
             onPractice = onNavigateToPractice,
             onJournal = onNavigateToJournal,
             showsPracticeTools = uiState.showsPracticeTools,
-            enabled = uiState.emergencyStep == null && !writingIntention,
+            enabled = uiState.emergencyStep == null && !writingIntention && !showIntentionField,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
-                .padding(bottom = HaoTheme.spacing.xl)
-                .graphicsLayer { alpha = stillness },
+                .padding(
+                    start = HaoTheme.spacing.sm,
+                    bottom = if (dockClearsEnd) DOCK_ABOVE_END else HaoTheme.spacing.lg,
+                )
+                .graphicsLayer {
+                    alpha = if (showIntentionField) 0f else stillness
+                },
         )
 
         // Fade the emergency panel in and out; remember the last step so the exit fade has content.
@@ -440,6 +457,12 @@ private fun Modifier.withdraw(fraction: Float): Modifier = this
 
 /** How far a finger travels up (or down) before it counts as a swipe for the intention. */
 private val SWIPE_THRESHOLD = 48.dp
+
+/**
+ * On a short or narrow phone the four dock names sit above End and the music mark, so the
+ * lower-left labels never share a line with those controls.
+ */
+private val DOCK_ABOVE_END = 128.dp
 
 /** The swipe line sits under the ink, never at full strength. */
 private const val SWIPE_HINT_ALPHA = 0.6f

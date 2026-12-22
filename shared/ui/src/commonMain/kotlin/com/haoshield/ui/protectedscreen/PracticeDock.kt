@@ -1,22 +1,37 @@
 package com.haoshield.ui.protectedscreen
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
 
 /**
- * A small tab on the lower left of a running session. The practice path keeps Read, Gong and
- * Practise, with Journal last. The quiet path and the learn-more path show Journal alone.
+ * Lower-left names on a running session, set straight on the paper. The practice path keeps
+ * Read, Gong and Practise, with Journal last. The quiet path and the learn-more path show
+ * Journal alone.
+ *
+ * Each name is a thumb-sized target. A press eases the word down a little and deepens the ink,
+ * with a light tick — enough to feel the touch, quiet enough to leave the page still.
  */
 @Composable
 fun PracticeDock(
@@ -28,12 +43,7 @@ fun PracticeDock(
     enabled: Boolean = true,
     showsPracticeTools: Boolean = true,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
-            .background(HaoTheme.colors.paperRaised)
-            .padding(vertical = HaoTheme.spacing.sm, horizontal = HaoTheme.spacing.md),
-    ) {
+    Column(modifier = modifier) {
         if (showsPracticeTools) {
             DockLink("Read", enabled, onRead)
             DockLink("Gong", enabled, onGong)
@@ -45,18 +55,62 @@ fun PracticeDock(
 
 @Composable
 private fun DockLink(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        text = label,
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) PRESS_SCALE else 1f,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = 480f),
+        label = "dockScale",
+    )
+    val inkAlpha by animateFloatAsState(
+        targetValue = when {
+            !enabled -> DISABLED_INK_ALPHA
+            pressed -> PRESSED_INK_ALPHA
+            else -> IDLE_INK_ALPHA
+        },
+        animationSpec = tween(HaoMotion.QUICK),
+        label = "dockInk",
+    )
+    val haptic = LocalHapticFeedback.current
+
+    Box(
         modifier = Modifier
             .clickable(
                 enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClickLabel = label,
-                onClick = onClick,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
             )
-            .padding(vertical = HaoTheme.spacing.sm),
-        style = HaoTheme.type.caption,
-        color = HaoTheme.colors.inkFaint,
-    )
+            .heightIn(min = DOCK_ITEM_MIN_HEIGHT)
+            .widthIn(min = DOCK_ITEM_MIN_WIDTH)
+            .padding(horizontal = HaoTheme.spacing.md, vertical = HaoTheme.spacing.sm),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                alpha = inkAlpha
+            },
+            style = HaoTheme.type.body,
+            color = HaoTheme.colors.ink,
+        )
+    }
 }
+
+/** Thumb-friendly, matching the rest of the app's 48.dp links. */
+private val DOCK_ITEM_MIN_HEIGHT = 48.dp
+
+/** Wider than the word, so the hit area is easy to find without a plate behind it. */
+private val DOCK_ITEM_MIN_WIDTH = 96.dp
+
+private const val PRESS_SCALE = 0.96f
+private const val IDLE_INK_ALPHA = 0.72f
+private const val PRESSED_INK_ALPHA = 1f
+private const val DISABLED_INK_ALPHA = 0.40f
