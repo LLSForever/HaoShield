@@ -1,16 +1,7 @@
 package com.haoshield.ui.protectedscreen
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,7 +32,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -67,10 +55,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
+import com.haoshield.domain.ScreenRest
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoSecondaryButton
 import com.haoshield.ui.components.HaoTextField
+import com.haoshield.ui.rest.RestHint
+import com.haoshield.ui.rest.RestingBrightness
+import com.haoshield.ui.rest.ScreenRestOverlay
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
 import kotlin.math.roundToInt
@@ -117,17 +109,9 @@ fun ProtectedScreen(
     var intentionOpen by rememberSaveable { mutableStateOf(false) }
     val showIntentionField = intentionOpen && uiState.canSetIntention
     val swipeEnabled = uiState.emergencyStep == null && !resting && uiState.canSetIntention
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
-    // Actually dim the backlight while resting, so it's darkness rather than just black pixels.
-    DisposableEffect(resting) {
-        if (resting) context.setScreenBrightness(RESTING_BRIGHTNESS)
-        onDispose {
-            // Also on dispose — leaving the screen while resting must never strand a dark display.
-            context.setScreenBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
-        }
-    }
+    RestingBrightness(resting)
 
     // Insets sit on the children rather than the root, so the resting surface can cover the status
     // and navigation bars too. (EmergencyExitPanel already applies its own.)
@@ -158,8 +142,11 @@ fun ProtectedScreen(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 // Not during the emergency countdown — you shouldn't be able to black that out.
-                enabled = uiState.emergencyStep == null && !resting,
-                onClickLabel = "Rest the screen",
+                enabled = ScreenRest.canEnter(
+                    resting = resting,
+                    blocked = uiState.emergencyStep != null,
+                ),
+                onClickLabel = ScreenRest.REST_LABEL,
             ) {
                 // While writing, a tap away puts the words down rather than darkening the screen.
                 if (writingIntention) focusManager.clearFocus() else resting = true
@@ -198,7 +185,7 @@ fun ProtectedScreen(
         // Shown once, early, then gone. The gesture only needs teaching the first time.
         var showRestHint by rememberSaveable { mutableStateOf(true) }
         LaunchedEffect(Unit) {
-            delay(REST_HINT_MILLIS)
+            delay(ScreenRest.HINT_MILLIS)
             showRestHint = false
         }
 
@@ -264,21 +251,9 @@ fun ProtectedScreen(
                     colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
                 )
 
-                // The hint retires by fading alone — its line stays reserved, so the clock above
-                // does not step down when the words go.
-                val restHintAlpha by animateFloatAsState(
-                    targetValue = if (showRestHint) 1f else 0f,
-                    animationSpec = tween(durationMillis = HaoMotion.GENTLE),
-                    label = "restHint",
-                )
-                Text(
-                    text = "Tap anywhere to rest the screen.",
-                    modifier = Modifier
-                        .padding(top = HaoTheme.spacing.sm)
-                        .graphicsLayer { alpha = restHintAlpha },
-                    style = HaoTheme.type.caption,
-                    color = HaoTheme.colors.inkFaint,
-                    textAlign = TextAlign.Center,
+                RestHint(
+                    visible = showRestHint,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.sm),
                 )
             }
 
@@ -430,54 +405,11 @@ fun ProtectedScreen(
             )
         }
 
-        // Last child, and outside every inset — the dark covers the system bars too.
-        AnimatedVisibility(
-            visible = resting,
-            enter = fadeIn(animationSpec = tween(HaoMotion.SLOW)),
-            exit = fadeOut(animationSpec = tween(HaoMotion.SLOW)),
+        ScreenRestOverlay(
+            resting = resting,
+            onWake = { resting = false },
+            wakeLabel = ScreenRest.WAKE_SESSION,
             modifier = Modifier.matchParentSize(),
-        ) {
-            RestingSurface(onWake = { resting = false })
-        }
-    }
-}
-
-/**
- * The screen at rest: black, with a barely-there 好 breathing so it reads as "still protected"
- * rather than "off" or "crashed". Swallows every tap so none reaches the controls beneath.
- */
-@Composable
-private fun RestingSurface(onWake: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "resting")
-    val glyphAlpha by transition.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.38f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(HaoMotion.BREATH, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "glyphAlpha",
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            // Deliberately true black, not the Dusk ground: this is a screen at rest, and black is
-            // what actually turns OLED pixels off. A palette sweep should leave this alone.
-            .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClickLabel = "Show the session",
-                onClick = onWake,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "好",
-            style = HaoTheme.type.glyphSmall,
-            color = HaoTheme.colors.inkSoft,
-            modifier = Modifier.graphicsLayer { alpha = glyphAlpha },
         )
     }
 }
@@ -495,26 +427,11 @@ private fun Modifier.withdraw(fraction: Float): Modifier = this
         layout(placeable.width, height) { placeable.place(0, 0) }
     }
 
-private const val RESTING_BRIGHTNESS = 0.01f
-
 /** How far a finger travels up (or down) before it counts as a swipe for the intention. */
 private val SWIPE_THRESHOLD = 48.dp
 
 /** The swipe line sits under the ink, never at full strength. */
 private const val SWIPE_HINT_ALPHA = 0.6f
-
-/** How long the rest-the-screen gesture is explained before the screen falls quiet. */
-private const val REST_HINT_MILLIS = 20_000L
-
-private fun Context.setScreenBrightness(brightness: Float) {
-    val activity = generateSequence(this) { (it as? ContextWrapper)?.baseContext }
-        .filterIsInstance<Activity>()
-        .firstOrNull()
-        ?: return
-    activity.window?.let { window ->
-        window.attributes = window.attributes.apply { screenBrightness = brightness }
-    }
-}
 
 @Composable
 private fun EmergencyExitPanel(

@@ -1,8 +1,8 @@
 # Hǎo Shield art direction: the manuscript
 
-December 2026. This replaces the first direction (`art-direction-midjourney.md`) for the
-gong page, Read, Practise and the intro cards. The other pieces keep their place until
-they are redrawn.
+December 2026. This replaces the first direction (`art-direction-midjourney.md`) for
+Read, Practise and the intro cards. The other pieces keep their place until
+they are redrawn. The gong page keeps no drawing: empty paper is the sitting.
 
 ## The idea
 
@@ -34,7 +34,7 @@ page.
 | Page | Drawing | Placement | Shape |
 |---|---|---|---|
 | Home | tree line and temple (kept) | foot of the screen, full width | as it is |
-| Gong | a temple bell on one cord | hangs from the top edge, centred above the play circle, 30% of the width | tall, 3:5 |
+| Gong | none | the page is empty paper around the ensō | — |
 | Read | a plum branch in blossom | leans in from the top-right corner beside the title | wide, 7:3 |
 | Practise | a pine bough | leans in from the top-right corner beside the title | wide, 7:3 |
 | Intro cards | one motif per card | a band across the head of the card, running off both sides | wide, 8:3 |
@@ -57,11 +57,9 @@ the ones that look drawn by the same hand. Once one image lands the feel, reuse 
 , minimal Chinese ink line drawing in the manner of a woodblock book illustration, one fine even line, a few strokes only, black ink on plain white paper, vast empty space, quiet and elegant --style raw --stylize 50 --no shading, hatching, cross-hatching, fill, texture, gradient, wash, watercolor, color, border, frame, text, seal, signature
 ```
 
-### Gong page, `--ar 3:5`
+### Gong page
 
-```
-a single temple bell hanging on one thin cord that runs straight up out of the top of the picture, the bell small in the middle of the page, nothing else
-```
+The gong page keeps no drawing. Empty paper, a faint 好, and the ensō are the sitting.
 
 ### Read, `--ar 7:3`
 
