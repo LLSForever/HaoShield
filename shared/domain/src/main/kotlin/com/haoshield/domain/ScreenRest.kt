@@ -3,9 +3,9 @@ package com.haoshield.domain
 /**
  * Resting the screen: a tap darkens it, another tap wakes it. The time underneath keeps running.
  *
- * Used on protected time and on the gong page. Nothing outside those screens needs to know; the
- * rest is view state. The values here are the ones both pages share so the gesture stays one
- * gesture.
+ * Used on protected time, the gong page, and the practice pages. Nothing outside those screens
+ * needs to know; the rest is view state. The values here are the ones those pages share so the
+ * gesture stays one gesture.
  */
 object ScreenRest {
 
@@ -25,6 +25,8 @@ object ScreenRest {
     const val WAKE_SESSION: String = "Show the session"
 
     const val WAKE_GONG: String = "Show the gong"
+
+    const val WAKE_PRACTICE: String = "Show the practice"
 
     /** Rest is offered only while the screen is awake and nothing else needs the tap. */
     fun canEnter(resting: Boolean, blocked: Boolean): Boolean = !resting && !blocked

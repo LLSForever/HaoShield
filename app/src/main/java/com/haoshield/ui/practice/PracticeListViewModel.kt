@@ -2,6 +2,7 @@ package com.haoshield.ui.practice
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.data.practice.PracticeAudioCache
 import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.domain.practice.PracticePreset
@@ -51,6 +52,7 @@ class PracticeListViewModel @Inject constructor(
     private val store: PracticeRoutineStore,
     private val audioCache: PracticeAudioCache,
     private val controller: PracticeSessionController,
+    ambientMusicPlayer: AmbientMusicPlayer,
 ) : ViewModel() {
 
     private val offline = MutableStateFlow<Map<String, OfflineUi>>(emptyMap())
@@ -71,6 +73,8 @@ class PracticeListViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
+        // Session music would sit under a practice. Leave it quietly as this page opens.
+        ambientMusicPlayer.fadeOutAndPause()
         viewModelScope.launch {
             store.seedPresetsOnce {
                 PracticePresets.seededOnFirstRun.mapNotNull { id -> PracticePresets.byId(id)?.create(newId()) }

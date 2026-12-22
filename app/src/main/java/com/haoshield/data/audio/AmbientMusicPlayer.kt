@@ -4,14 +4,18 @@ import android.content.Context
 import android.media.MediaPlayer
 import com.haoshield.R
 import com.haoshield.domain.audio.SessionMusic
+import com.haoshield.domain.audio.SessionMusicFade
+import com.haoshield.domain.audio.SessionMusicFader
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +34,8 @@ class AmbientMusicPlayer @Inject constructor(
 ) {
     private var mediaPlayer: MediaPlayer? = null
     private val lock = Mutex()
+    private val fader = SessionMusicFader()
+    private var fadeJob: Job? = null
 
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing.asStateFlow()
@@ -44,6 +50,7 @@ class AmbientMusicPlayer @Inject constructor(
     fun isPlaying(): Boolean = mediaPlayer?.isPlaying == true
 
     fun play() {
+        cancelFade()
         applicationScope.launch(serial) { playNow() }
     }
 
@@ -64,13 +71,48 @@ class AmbientMusicPlayer @Inject constructor(
     }
 
     fun pause() {
+        cancelFade()
         applicationScope.launch(serial) {
+            restoreVolume()
             mediaPlayer?.takeIf { it.isPlaying }?.pause()
             _playing.value = isPlaying()
         }
     }
 
+    /**
+     * Leaves quietly when the gong or a practice is about to take the room. Volume is always put
+     * back afterwards, so a later play from the session screen is never stuck at silence.
+     */
+    fun fadeOutAndPause() {
+        if (!isPlaying() && fadeJob?.isActive != true) return
+        fadeJob?.cancel()
+        fadeJob = applicationScope.launch(serial) {
+            val player = mediaPlayer ?: return@launch
+            try {
+                val finished = fader.fadeOut(
+                    startVolume = VOLUME,
+                    setVolume = { volume -> runCatching { player.setVolume(volume, volume) } },
+                    isPlaying = {
+                        mediaPlayer === player &&
+                            runCatching { player.isPlaying }.getOrDefault(false)
+                    },
+                )
+                if (finished && mediaPlayer === player) {
+                    runCatching { player.pause() }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                if (mediaPlayer === player) {
+                    runCatching { player.setVolume(VOLUME, VOLUME) }
+                }
+                _playing.value = isPlaying()
+            }
+        }
+    }
+
     fun stop() {
+        cancelFade()
         mediaPlayer?.run {
             runCatching {
                 stop()
@@ -86,6 +128,7 @@ class AmbientMusicPlayer @Inject constructor(
     private suspend fun playNow() = lock.withLock {
         val player = mediaPlayer
         if (player != null) {
+            restoreVolume()
             if (!player.isPlaying) {
                 runCatching { player.start() }
             }
@@ -97,7 +140,7 @@ class AmbientMusicPlayer @Inject constructor(
     }
 
     private suspend fun startTrack() {
-        stop()
+        stopKeepingFade()
         val way = WayIn.resolve(
             settingsRepository.observeWayIn().first(),
             settingsRepository.observeHasSeenIntro().first(),
@@ -154,9 +197,29 @@ class AmbientMusicPlayer @Inject constructor(
         return player.isPlaying
     }
 
+    private fun cancelFade() {
+        fadeJob?.cancel()
+        fadeJob = null
+    }
+
+    private fun restoreVolume() {
+        mediaPlayer?.let { runCatching { it.setVolume(VOLUME, VOLUME) } }
+    }
+
+    /** Releases the current track without touching a fade that [stop] already cancelled. */
+    private fun stopKeepingFade() {
+        mediaPlayer?.run {
+            runCatching {
+                stop()
+                release()
+            }
+        }
+        mediaPlayer = null
+        _playing.value = false
+    }
+
     private companion object {
-        /** Quiet enough to sit under a room, not fill it. */
-        const val VOLUME = 0.22f
+        const val VOLUME = SessionMusicFade.VOLUME
 
         val AMBIENT_TRACK = R.raw.deep_rest
     }
