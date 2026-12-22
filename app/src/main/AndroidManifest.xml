@@ -29,6 +29,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Holds the CPU while a gong fades, and keeps a practice's sound going with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- A gong strike can pulse as well as sound, or pulse alone. Normal permission; no prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Test builds update themselves: the app downloads a newer build from its GitHub release and
          hands it to Android's installer, which asks you to confirm. Android also asks you once to
          let Hǎo Shield install apps; without that, nothing is installed. -->

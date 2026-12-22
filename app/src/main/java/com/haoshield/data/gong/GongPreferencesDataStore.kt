@@ -12,6 +12,8 @@ import com.haoshield.domain.gong.GongExtraSitting
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleCodec
 import com.haoshield.domain.gong.GongScheduleStore
+import com.haoshield.domain.gong.GongStrikeMode
+import com.haoshield.domain.gong.GongStrikeModeStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import java.time.Instant
@@ -32,7 +34,7 @@ private val Context.gongDataStore: DataStore<Preferences> by preferencesDataStor
 @Singleton
 class GongPreferencesDataStore @Inject constructor(
     @ApplicationContext context: Context,
-) : GongScheduleStore {
+) : GongScheduleStore, GongStrikeModeStore {
 
     private val dataStore = context.gongDataStore
 
@@ -101,6 +103,15 @@ class GongPreferencesDataStore @Inject constructor(
         }
     }
 
+    override fun observeStrikeMode(): Flow<GongStrikeMode> =
+        dataStore.data.map { GongStrikeMode.fromStored(it[STRIKE_MODE]) }.distinctUntilChanged()
+
+    override suspend fun strikeMode(): GongStrikeMode = observeStrikeMode().first()
+
+    override suspend fun setStrikeMode(mode: GongStrikeMode) {
+        dataStore.edit { prefs -> prefs[STRIKE_MODE] = mode.name }
+    }
+
     /** "startMillis@scheduleId"; anything unreadable reads as no sitting. */
     private fun decodeExtra(raw: String?): GongExtraSitting? {
         val millis = raw?.substringBefore('@', "")?.toLongOrNull() ?: return null
@@ -113,5 +124,6 @@ class GongPreferencesDataStore @Inject constructor(
         val SCHEDULES = stringPreferencesKey("schedules")
         val SEEDED = booleanPreferencesKey("presets_seeded")
         val SILENCED = stringSetPreferencesKey("silenced_sittings")
+        val STRIKE_MODE = stringPreferencesKey("strike_mode")
     }
 }

@@ -7,6 +7,9 @@ import com.haoshield.domain.gong.GongPresets
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleStore
 import com.haoshield.domain.gong.GongSitting
+import com.haoshield.domain.gong.GongStrikeMode
+import com.haoshield.domain.gong.GongStrikeModeStore
+import com.haoshield.domain.gong.GongStrikePlan
 import com.haoshield.domain.gong.GongTime
 import com.haoshield.domain.gong.GongTimeBasis
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,8 +26,10 @@ import kotlinx.coroutines.flow.Flow
 class GongRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: GongScheduleStore,
+    private val strikeModes: GongStrikeModeStore,
     private val scheduler: GongAlarmScheduler,
     private val player: GongSoundPlayer,
+    private val vibrator: GongStrikeVibrator,
 ) {
     /**
      * Schedules already on the phone. Seeding is not done here: *Sending righteous thoughts* is
@@ -32,6 +37,12 @@ class GongRepository @Inject constructor(
      * never merely because something is listening.
      */
     fun observeSchedules(): Flow<List<GongSchedule>> = store.observeSchedules()
+
+    fun observeStrikeMode(): Flow<GongStrikeMode> = strikeModes.observeStrikeMode()
+
+    suspend fun setStrikeMode(mode: GongStrikeMode) {
+        strikeModes.setStrikeMode(mode)
+    }
 
     suspend fun seedPresets() {
         store.seedPresetsOnce {
@@ -99,11 +110,21 @@ class GongRepository @Inject constructor(
             extra = extra,
         ).firstOrNull { it.sitting.isExtra } ?: return
         val notice = GongNotice.of(context, ring, shape)
-        // Pressed by hand, so it sounds whether or not the phone is on silent.
-        val started = GongPlayerService.start(context, notice, schedule.sound, schedule.volume, audible = true)
+        // Pressed by hand, so sound is allowed whether or not the phone is on silent.
+        val mode = strikeModes.strikeMode()
+        val plan = GongStrikePlan.of(mode, audible = true)
+        val started = GongPlayerService.start(
+            context,
+            notice,
+            schedule.sound,
+            schedule.volume,
+            audible = true,
+            mode = mode,
+        )
         if (!started) {
             GongNotifications.post(context, notice)
-            player.strike(schedule.sound, schedule.volume) {}
+            if (plan.playSound) player.strike(schedule.sound, schedule.volume) {}
+            if (plan.vibrate) vibrator.pulse()
         }
     }
 
@@ -111,6 +132,7 @@ class GongRepository @Inject constructor(
     suspend fun stopExtraSitting() {
         store.setExtraSitting(null)
         player.stopAll()
+        vibrator.cancel()
         GongPlayerService.stop(context)
         scheduler.reschedule()
     }
@@ -125,6 +147,7 @@ class GongRepository @Inject constructor(
             return
         }
         player.stopAll()
+        vibrator.cancel()
         GongPlayerService.stop(context)
         store.silence(
             sittingKey = sitting.key,

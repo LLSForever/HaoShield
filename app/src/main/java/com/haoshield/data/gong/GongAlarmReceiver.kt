@@ -5,10 +5,13 @@ import android.content.Context
 import android.content.Intent
 import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRingKind
+import com.haoshield.domain.gong.GongSound
+import com.haoshield.domain.gong.GongStrikePlan
 import dagger.hilt.android.EntryPointAccessors
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -72,32 +75,27 @@ class GongAlarmReceiver : BroadcastReceiver() {
             val s = schedules.firstOrNull { it.id == r.scheduleId } ?: return@any false
             deps.player().shouldSound(s.ringWhenSilent)
         }
+        val mode = deps.strikeModeStore().strikeMode()
+        val plan = GongStrikePlan.of(mode, audible)
         // The reminder before a sitting is softer than the sitting, and in its own sound.
         val reminder = ring.kind == GongRingKind.PRE_ALERT
         val volume = schedule.volume * if (reminder) PRE_ALERT_SCALE else 1f
         val sound = if (reminder) schedule.preAlertSound else schedule.sound
 
-        val started = GongPlayerService.start(context, notice, sound, volume, audible)
+        val started = GongPlayerService.start(context, notice, sound, volume, audible, mode)
         if (started) return
 
         // Android refused the service (an inexact alarm can't start one from the background).
-        // Post the notice and sound the gong from here: the receiver is given enough time.
+        // Post the notice and strike from here: the receiver is given enough time.
         GongNotifications.post(context, notice)
-        if (audible) {
-            withTimeoutOrNull(FALLBACK_SOUND_MILLIS) {
-                suspendCancellableCoroutine { done ->
-                    deps.player().strike(sound, volume) {
-                        if (done.isActive) done.resume(Unit)
-                    }
-                }
-            }
-        }
+        playFallback(deps, plan, sound, volume)
         if (notice.dismissAfterSound) GongNotifications.cancel(context)
     }
 
     private suspend fun silence(context: Context, deps: GongEntryPoint, sittingKey: String?) {
         if (sittingKey == null) return
         deps.player().stopAll()
+        deps.vibrator().cancel()
         GongPlayerService.stop(context)
         deps.store().silence(
             sittingKey = sittingKey,
@@ -111,6 +109,38 @@ class GongAlarmReceiver : BroadcastReceiver() {
         deps.scheduler().reschedule()
     }
 
+    /** Sound, pulse, or both, when the player service could not be started. */
+    private suspend fun playFallback(
+        deps: GongEntryPoint,
+        plan: GongStrikePlan,
+        sound: GongSound,
+        volume: Float,
+    ) {
+        if (plan.idle) return
+        val soundLeft = AtomicBoolean(plan.playSound)
+        val vibrateLeft = AtomicBoolean(plan.vibrate)
+        val timeout = if (plan.playSound) FALLBACK_SOUND_MILLIS else FALLBACK_VIBRATE_MILLIS
+        withTimeoutOrNull(timeout) {
+            suspendCancellableCoroutine { done ->
+                fun finished() {
+                    if (!soundLeft.get() && !vibrateLeft.get() && done.isActive) done.resume(Unit)
+                }
+                if (plan.playSound) {
+                    deps.player().strike(sound, volume) {
+                        soundLeft.set(false)
+                        finished()
+                    }
+                }
+                if (plan.vibrate) {
+                    deps.vibrator().pulse {
+                        vibrateLeft.set(false)
+                        finished()
+                    }
+                }
+            }
+        }
+    }
+
     companion object {
         const val ACTION_RING = "com.haoshield.action.GONG_RING"
         const val ACTION_SILENCE = "com.haoshield.action.GONG_SILENCE"
@@ -121,6 +151,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
         private val LATE_LIMIT: Duration = Duration.ofMinutes(2)
         private const val PRE_ALERT_SCALE = 0.55f
         private const val FALLBACK_SOUND_MILLIS = 9_000L
+        private const val FALLBACK_VIBRATE_MILLIS = 1_000L
     }
 }
 

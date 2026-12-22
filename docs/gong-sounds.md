@@ -37,6 +37,11 @@ The gong plays on the alarm stream at the schedule's share of the alarm volume. 
 the phone is silent* off, it keeps quiet on silent or Do Not Disturb and only the notice appears.
 The notice names the part under way and offers *Silence this sitting*.
 
+The Gong page's menu chooses how a strike is felt: **Sound** (the default), **Sound & vibrate**,
+or **Vibrate only**. A pulse is a short double beat marked as an alarm, so it still reaches the
+hand when the phone is silent. Vibrate only skips the audio and lets the player go as soon as the
+pulse is done. The choice covers both the timetable and a sitting started by hand.
+
 ## The sounds
 
 | File | Sound |
