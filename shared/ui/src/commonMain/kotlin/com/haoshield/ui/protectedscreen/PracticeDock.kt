@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.haoshield.ui.protectedscreen
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -6,8 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -21,17 +27,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
 
 /**
- * Lower-left names on a running session, set straight on the paper. The practice path keeps
- * Read, Gong and Practise, with Journal last. The quiet path and the learn-more path show
- * Journal alone.
+ * Names under the incense on a running session, set straight on the paper. The practice path
+ * keeps Read, Gong and Practise, with Journal last, in one centred row. The quiet path and the
+ * learn-more path show Journal alone, still centred.
  *
  * Each name is a thumb-sized target. A press eases the word down a little and deepens the ink,
- * with a light tick — enough to feel the touch, quiet enough to leave the page still.
+ * with a light tick — enough to feel the touch, quiet enough to leave the page still. On a
+ * narrow phone the row tightens its gaps, and wraps only if the four names still cannot sit
+ * comfortably on one line.
  */
 @Composable
 fun PracticeDock(
@@ -43,18 +52,31 @@ fun PracticeDock(
     enabled: Boolean = true,
     showsPracticeTools: Boolean = true,
 ) {
-    Column(modifier = modifier) {
-        if (showsPracticeTools) {
-            DockLink("Read", enabled, onRead)
-            DockLink("Gong", enabled, onGong)
-            DockLink("Practise", enabled, onPractice)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val gap = dockGap(maxWidth, showsPracticeTools)
+        val itemPad = dockItemPad(maxWidth, showsPracticeTools)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (showsPracticeTools) {
+                DockLink("Read", enabled, onRead, itemPad)
+                DockLink("Gong", enabled, onGong, itemPad)
+                DockLink("Practise", enabled, onPractice, itemPad)
+            }
+            DockLink("Journal", enabled, onJournal, itemPad)
         }
-        DockLink("Journal", enabled, onJournal)
     }
 }
 
 @Composable
-private fun DockLink(label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun DockLink(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    horizontalPad: Dp,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -88,8 +110,8 @@ private fun DockLink(label: String, enabled: Boolean, onClick: () -> Unit) {
             )
             .heightIn(min = DOCK_ITEM_MIN_HEIGHT)
             .widthIn(min = DOCK_ITEM_MIN_WIDTH)
-            .padding(horizontal = HaoTheme.spacing.md, vertical = HaoTheme.spacing.sm),
-        contentAlignment = Alignment.CenterStart,
+            .padding(horizontal = horizontalPad, vertical = HaoTheme.spacing.sm),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
@@ -104,11 +126,28 @@ private fun DockLink(label: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Comfortable gaps on a wide phone; tighter, still even, when the four names share a narrow row. */
+@Composable
+private fun dockGap(width: Dp, showsPracticeTools: Boolean): Dp = when {
+    !showsPracticeTools -> HaoTheme.spacing.md
+    width < 300.dp -> HaoTheme.spacing.xs
+    width < 340.dp -> HaoTheme.spacing.sm
+    else -> HaoTheme.spacing.md
+}
+
+@Composable
+private fun dockItemPad(width: Dp, showsPracticeTools: Boolean): Dp = when {
+    !showsPracticeTools -> HaoTheme.spacing.md
+    width < 300.dp -> HaoTheme.spacing.xs
+    width < 340.dp -> HaoTheme.spacing.sm
+    else -> HaoTheme.spacing.md
+}
+
 /** Thumb-friendly, matching the rest of the app's 48.dp links. */
 private val DOCK_ITEM_MIN_HEIGHT = 48.dp
 
-/** Wider than the word, so the hit area is easy to find without a plate behind it. */
-private val DOCK_ITEM_MIN_WIDTH = 96.dp
+/** At least a thumb wide, without the old 96.dp column measure that would crowd a row of four. */
+private val DOCK_ITEM_MIN_WIDTH = 48.dp
 
 private const val PRESS_SCALE = 0.96f
 private const val IDLE_INK_ALPHA = 0.72f

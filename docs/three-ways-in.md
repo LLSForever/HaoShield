@@ -48,10 +48,11 @@ have the reader, the practices, the gong, or a home screen.
 - **The session screen.** Since [#25](https://github.com/LLSForever/HaoShield/pull/25) the running
   session shows a larger incense sketch and no quotations. The place to name the time sits behind
   a swipe up. If the words are about reading, the session can open the reader
-  (`ReadingIntention`). On the practice path a small dock on the lower left opens Read, Gong and
-  Practise; the quiet path and the learn-more path leave that dock closed. Play and pause for the
-  session music sit on the lower right, in line with End. The practice path plays the official
-  Pudu track from `media.falundafa.org`; the other paths keep the bundled session music.
+  (`ReadingIntention`). On the practice path Read, Gong, Practise and Journal sit in a centred
+  row under the incense; the quiet path and the learn-more path keep Journal alone there.
+  End session rests in the top-left corner. Play and pause for the session music sit on the
+  lower right. The practice path plays the official Pudu track from `media.falundafa.org`;
+  the other paths keep the bundled session music.
 
 ### Beside the session
 
