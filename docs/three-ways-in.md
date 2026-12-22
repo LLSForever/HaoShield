@@ -48,7 +48,10 @@ have the reader, the practices, the gong, or a home screen.
 - **The session screen.** Since [#25](https://github.com/LLSForever/HaoShield/pull/25) the running
   session shows a larger incense sketch and no quotations. The place to name the time sits behind
   a swipe up. If the words are about reading, the session can open the reader
-  (`ReadingIntention`).
+  (`ReadingIntention`). On the practice path a small dock on the lower left opens Read, Gong and
+  Practise; the quiet path and the learn-more path leave that dock closed. Play and pause for the
+  session music sit on the lower right, in line with End. The practice path plays the official
+  Pudu track from `media.falundafa.org`; the other paths keep the bundled session music.
 
 ### Beside the session
 
@@ -77,9 +80,10 @@ introduction.
   page is opened from Practise. See [gong-sounds.md](gong-sounds.md).
 
 The phone uses the network for those books, for the exercise music on `media.falundafa.org`, for
-a recording you add by link, and — on test builds only — to ask GitHub whether a newer build
-exists. Nothing about you is sent. There is no account, no analytics, and no cloud. The journal,
-your reading place, your practices and the saved copies live and die on the device.
+Pudu on the practice path, for a recording you add by link, and — on test builds only — to ask
+GitHub whether a newer build exists. Nothing about you is sent. There is no account, no analytics,
+and no cloud. The journal, your reading place, your practices and the saved copies live and die
+on the device.
 
 ### How a new person arrives
 
@@ -282,9 +286,12 @@ that introduces it.
 ### What has to be true in the code
 
 The preference wants a home next to `hasSeenIntro` on `SettingsRepository`, stored the same way
-on the phone and, for the sake of the shared interface, in the Windows stores. Windows does not
-need the three rows. It has no reader, no Practise and no gong, and the two apps do not share
-settings. Until Windows grows those tools, it ignores the value.
+on the phone and in the Windows stores. The two apps do not share settings. Windows has no
+reader, no Practise and no gong; it uses the choice for the session music.
+
+Windows now keeps the same choice, because the session music follows it: the practice path plays
+Pudu, and the other paths keep the bundled track. Windows still has no reader, no Practise and no
+gong, so it does not grow the session dock.
 
 A few of today's behaviours assume the practice tools are always present. Each one has to follow
 the path:

@@ -60,6 +60,8 @@ import com.haoshield.domain.model.SessionMode
 import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoSecondaryButton
 import com.haoshield.ui.components.HaoTextField
+import com.haoshield.ui.protectedscreen.PracticeDock
+import com.haoshield.ui.protectedscreen.SessionMusicToggle
 import com.haoshield.ui.rest.RestHint
 import com.haoshield.ui.rest.RestingBrightness
 import com.haoshield.ui.rest.ScreenRestOverlay
@@ -75,6 +77,8 @@ fun ProtectedScreen(
     onNavigateToReflection: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToReader: () -> Unit,
+    onNavigateToGong: () -> Unit,
+    onNavigateToPractice: () -> Unit,
     viewModel: ProtectedScreenViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -152,27 +156,6 @@ fun ProtectedScreen(
                 if (writingIntention) focusManager.clearFocus() else resting = true
             },
     ) {
-        // The books, a step away. Reading keeps the session running; Back returns here.
-        TextButton(
-            onClick = onNavigateToReader,
-            enabled = uiState.emergencyStep == null,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(top = HaoTheme.spacing.md, start = HaoTheme.spacing.sm),
-        ) {
-            Text(text = "Read", style = HaoTheme.type.caption, color = HaoTheme.colors.inkFaint)
-        }
-
-        AmbientMusicToggle(
-            isPlaying = uiState.isAmbientMusicPlaying,
-            onToggle = viewModel::onToggleAmbientMusic,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = HaoTheme.spacing.md, end = HaoTheme.spacing.sm),
-        )
-
         // Naming an intention is its own moment. While the words are being written the rest of
         // the screen withdraws — no clock counting at you, no ways out in view. Tapping away
         // returns it.
@@ -326,41 +309,51 @@ fun ProtectedScreen(
             // How this ends: one affordance, and one quiet way past it. A Shield session ends at
             // the Shield — saying so is enough. A button whose only job was to tell you to go and
             // use the object was the app explaining itself.
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Box(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .padding(top = HaoTheme.spacing.xl)
                     .withdraw(stillness),
             ) {
-                uiState.endSessionHint?.let { hint ->
-                    Text(
-                        text = hint,
-                        modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
-                        style = HaoTheme.type.caption,
-                        color = HaoTheme.colors.inkSoft,
-                        textAlign = TextAlign.Center,
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    uiState.endSessionHint?.let { hint ->
+                        Text(
+                            text = hint,
+                            modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
+                            style = HaoTheme.type.caption,
+                            color = HaoTheme.colors.inkSoft,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    when {
+                        uiState.sessionMode != SessionMode.SHIELD -> HaoSecondaryButton(
+                            text = if (uiState.isEndingSession) "Ending…" else "End session",
+                            onClick = viewModel::onEndSessionClick,
+                            enabled = !uiState.isEndingSession,
+                        )
+                        uiState.hasNfcToken -> Text(
+                            text = "Tap your Shield to end.",
+                            style = HaoTheme.type.body,
+                            color = HaoTheme.colors.inkSoft,
+                            textAlign = TextAlign.Center,
+                        )
+                        uiState.hasQrToken -> HaoSecondaryButton(
+                            text = "Scan your Shield",
+                            onClick = onNavigateToScanner,
+                        )
+                        else -> Unit
+                    }
                 }
 
-                when {
-                    uiState.sessionMode != SessionMode.SHIELD -> HaoSecondaryButton(
-                        text = if (uiState.isEndingSession) "Ending…" else "End session",
-                        onClick = viewModel::onEndSessionClick,
-                        enabled = !uiState.isEndingSession,
-                    )
-                    uiState.hasNfcToken -> Text(
-                        text = "Tap your Shield to end.",
-                        style = HaoTheme.type.body,
-                        color = HaoTheme.colors.inkSoft,
-                        textAlign = TextAlign.Center,
-                    )
-                    uiState.hasQrToken -> HaoSecondaryButton(
-                        text = "Scan your Shield",
-                        onClick = onNavigateToScanner,
-                    )
-                    else -> Unit
-                }
-
+                SessionMusicToggle(
+                    isPlaying = uiState.isAmbientMusicPlaying,
+                    onToggle = viewModel::onToggleAmbientMusic,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
             }
 
             // The way to the intention: low key, below everything, never full ink. A tap opens
@@ -382,6 +375,20 @@ fun ProtectedScreen(
                 style = HaoTheme.type.caption,
                 color = HaoTheme.colors.inkFaint,
                 textAlign = TextAlign.Center,
+            )
+        }
+
+        if (uiState.showsPracticeTools) {
+            PracticeDock(
+                onRead = onNavigateToReader,
+                onGong = onNavigateToGong,
+                onPractice = onNavigateToPractice,
+                enabled = uiState.emergencyStep == null && !writingIntention,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(bottom = HaoTheme.spacing.xl)
+                    .graphicsLayer { alpha = stillness },
             )
         }
 
@@ -530,20 +537,3 @@ private fun EmergencyExitPanel(
     }
 }
 
-@Composable
-private fun AmbientMusicToggle(
-    isPlaying: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TextButton(
-        onClick = onToggle,
-        modifier = modifier,
-    ) {
-        Text(
-            text = if (isPlaying) "❚❚" else "♪",
-            style = if (isPlaying) HaoTheme.type.caption else HaoTheme.type.voice,
-            color = if (isPlaying) HaoTheme.colors.ink else HaoTheme.colors.inkFaint,
-        )
-    }
-}

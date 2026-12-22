@@ -85,6 +85,9 @@ class SessionNotificationService : Service() {
                     if (meaningfulChange) refresh()
                 }
                 .launchIn(scope)
+            ambientMusicPlayer.playing
+                .onEach { refresh() }
+                .launchIn(scope)
         } else {
             // A toggle arrived while already running — reflect the new audio state.
             refresh()

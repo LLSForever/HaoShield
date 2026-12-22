@@ -14,6 +14,8 @@ import com.haoshield.desktop.data.DesktopSessionStore
 import com.haoshield.desktop.data.DesktopSettingsStore
 import com.haoshield.desktop.data.DesktopShieldPreferences
 import com.haoshield.desktop.data.NoStrictBlocking
+import com.haoshield.desktop.audio.DesktopAmbientMusicPlayer
+import com.haoshield.desktop.audio.DesktopSessionMusicCache
 import com.haoshield.desktop.data.WindowsBlockedAppPresets
 import com.haoshield.domain.model.JournalRetention
 import com.haoshield.domain.repository.BlockingRepository
@@ -85,6 +87,14 @@ class DesktopGraph(directory: File = DesktopPreferences.appDirectory()) {
     val sessionRepository: SessionRepository = SessionRepositoryImpl(sessionManager)
 
     val settingsRepository: SettingsRepository = SettingsRepositoryImpl(settingsStore)
+
+    private val sessionMusicCache = DesktopSessionMusicCache(directory)
+
+    val ambientMusicPlayer = DesktopAmbientMusicPlayer(
+        settingsRepository = settingsRepository,
+        cache = sessionMusicCache,
+        scope = applicationScope,
+    )
 
     // --- the blocker ---
 

@@ -86,8 +86,9 @@ those entries. Writing belongs during protected time and when a time ends, not o
 - **No phoning home.** The app uses the network for two things, both over HTTPS. The
   reader loads the books from `en.falundafa.org` and `gb.falundafa.org`, and Practise plays
   the five exercises' music from `media.falundafa.org`; each can keep a copy on the phone
-  for offline use. A recording you add to a practice by link is played from the address
-  you gave. Test builds (the ones CI publishes) also ask GitHub for the newest test build
+  for offline use. On the practice path a session plays the official Pudu track from that
+  same host, kept on the device after the first fetch. A recording you add to a practice by
+  link is played from the address you gave. Test builds (the ones CI publishes) also ask GitHub for the newest test build
   when the app opens, at most every few hours; that can be turned off in Settings > Updates
   (see [docs/updates.md](docs/updates.md)). No other host is contacted, and nothing about
   you is sent. No accounts, no

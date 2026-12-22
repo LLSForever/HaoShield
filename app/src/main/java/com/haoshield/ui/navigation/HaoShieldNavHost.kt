@@ -199,6 +199,12 @@ fun HaoShieldNavHost(
                 onNavigateToReader = {
                     navController.navigate(Route.ReaderLibrary.path) { launchSingleTop = true }
                 },
+                onNavigateToGong = {
+                    navController.navigate(Route.Gong.path) { launchSingleTop = true }
+                },
+                onNavigateToPractice = {
+                    navController.navigate(Route.Practice.path) { launchSingleTop = true }
+                },
             )
         }
         composable(

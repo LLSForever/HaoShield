@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -59,15 +60,28 @@ class ProtectedScreenViewModel @Inject constructor(
             }
             _uiState.update { it.copy(isAmbientMusicPlaying = ambientMusicPlayer.isPlaying()) }
         }
+        viewModelScope.launch {
+            ambientMusicPlayer.playing.collect { playing ->
+                _uiState.update { it.copy(isAmbientMusicPlaying = playing) }
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                settingsRepository.observeWayIn(),
+                settingsRepository.observeHasSeenIntro(),
+            ) { stored, seen ->
+                WayIn.resolve(stored, seen)?.opensPractice == true
+            }.collect { shows ->
+                _uiState.update { it.copy(showsPracticeTools = shows) }
+            }
+        }
     }
 
     fun onToggleAmbientMusic() {
         if (ambientMusicPlayer.isPlaying()) {
             ambientMusicPlayer.pause()
-            _uiState.update { it.copy(isAmbientMusicPlaying = false) }
         } else {
             ambientMusicPlayer.play()
-            _uiState.update { it.copy(isAmbientMusicPlaying = true) }
         }
     }
 

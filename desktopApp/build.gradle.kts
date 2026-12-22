@@ -28,6 +28,10 @@ dependencies {
     implementation(project(":shared:ui"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    // Desktop Java cannot play MP3 or Ogg Vorbis on its own. These two readers sit on the
+    // standard javax.sound path, so Pudu and the bundled session track both open as clips.
+    implementation(libs.mp3spi)
+    implementation(libs.vorbisspi)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

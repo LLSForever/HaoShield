@@ -1,10 +1,15 @@
 package com.haoshield.desktop
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +47,10 @@ import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.components.HaoSecondaryButton
 import com.haoshield.ui.components.HaoTextField
 import com.haoshield.ui.components.HaoTextLink
+import com.haoshield.domain.model.WayIn
+import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.protectedscreen.ProtectedTimeFormatter
+import com.haoshield.ui.protectedscreen.SessionMusicToggle
 import com.haoshield.ui.theme.HaoTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -100,13 +108,31 @@ private fun ShieldWindow(graph: DesktopGraph) {
     val tokens by graph.shieldTokenStore.observeRegisteredTokens().collectAsState(emptyList())
     val session by graph.sessionManager.observeSessionState().collectAsState(initial = null)
     val closed by graph.blocker.closedCount.collectAsState()
+    val storedWay by graph.settingsRepository.observeWayIn().collectAsState(initial = null)
+    val ambientOn by graph.settingsRepository.observeAmbientSoundEnabled().collectAsState(initial = true)
+    val musicPlaying by graph.ambientMusicPlayer.playing.collectAsState()
     val scope = rememberCoroutineScope()
+    var wayReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(graph) {
+        graph.settingsRepository.observeWayIn().collect { wayReady = true }
+    }
+
+    LaunchedEffect(session?.session?.id, ambientOn) {
+        val current = session
+        if (current == null) {
+            graph.ambientMusicPlayer.stop()
+        } else if (ambientOn) {
+            graph.ambientMusicPlayer.playAtSessionStart(current.session.id)
+        }
+    }
 
     var notice by remember { mutableStateOf<String?>(null) }
     var editingBlocklist by remember { mutableStateOf(false) }
     var readingJournal by remember { mutableStateOf(false) }
     var unblocking by remember { mutableStateOf(false) }
     var makingShield by remember { mutableStateOf(false) }
+    var changingWay by remember { mutableStateOf(false) }
     var reflection by remember { mutableStateOf<EndedSessionSummary?>(null) }
 
     // A time that has just ended may be worth pausing over. The session rules decide which ones
@@ -148,6 +174,26 @@ private fun ShieldWindow(graph: DesktopGraph) {
         return
     }
 
+    if (!wayReady && session == null) {
+        return
+    }
+
+    if ((changingWay || storedWay == null) && session == null) {
+        WayInChoice(
+            selected = storedWay,
+            onSelect = { way ->
+                scope.launch { graph.settingsRepository.setWayIn(way) }
+                changingWay = false
+            },
+            onBack = if (storedWay != null) {
+                { changingWay = false }
+            } else {
+                null
+            },
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -173,6 +219,7 @@ private fun ShieldWindow(graph: DesktopGraph) {
                 onMakeShield = { makingShield = true },
                 onEditBlocklist = { editingBlocklist = true },
                 onReadJournal = { readingJournal = true },
+                onChangeWay = { changingWay = true },
                 onNotice = { notice = it },
             )
 
@@ -183,6 +230,14 @@ private fun ShieldWindow(graph: DesktopGraph) {
                 closedCount = closed,
                 allowedCount = current.temporarilyAllowedPackages.size,
                 intention = current.session.intention,
+                musicPlaying = musicPlaying,
+                onToggleMusic = {
+                    if (graph.ambientMusicPlayer.isPlaying()) {
+                        graph.ambientMusicPlayer.pause()
+                    } else {
+                        graph.ambientMusicPlayer.play()
+                    }
+                },
                 scope = scope,
                 onUnblock = { unblocking = true },
                 onNotice = { notice = it },
@@ -304,6 +359,7 @@ private fun AtRest(
     onMakeShield: () -> Unit,
     onEditBlocklist: () -> Unit,
     onReadJournal: () -> Unit,
+    onChangeWay: () -> Unit,
     onNotice: (String?) -> Unit,
 ) {
     val blocked by graph.blockingRepository.observeBlockedPackageNames()
@@ -373,6 +429,13 @@ private fun AtRest(
         modifier = Modifier.padding(top = HaoTheme.spacing.md),
     )
 
+    HaoTextLink(
+        text = "How you use it",
+        onClick = onChangeWay,
+        color = HaoTheme.colors.inkSoft,
+        modifier = Modifier.padding(top = HaoTheme.spacing.md),
+    )
+
     // Offered only where it can be honoured: run from Gradle there is no app to point at, and a
     // switch that silently does nothing is worse than no switch.
     val autostart = remember { WindowsAutostart() }
@@ -405,6 +468,8 @@ private fun InSession(
     closedCount: Int,
     allowedCount: Int,
     intention: String?,
+    musicPlaying: Boolean,
+    onToggleMusic: () -> Unit,
     scope: CoroutineScope,
     onUnblock: () -> Unit,
     onNotice: (String?) -> Unit,
@@ -448,29 +513,118 @@ private fun InSession(
                 .padding(top = HaoTheme.spacing.xl),
         )
 
-        HaoPrimaryButton(
-            text = "End with your Shield",
-            enabled = typed.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    val result = graph.presentShield(typed.trim())
-                    typed = ""
-                    onNotice(result.describe())
-                }
-            },
-            modifier = Modifier.padding(top = HaoTheme.spacing.md),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = HaoTheme.spacing.md),
+        ) {
+            HaoPrimaryButton(
+                text = "End with your Shield",
+                enabled = typed.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        val result = graph.presentShield(typed.trim())
+                        typed = ""
+                        onNotice(result.describe())
+                    }
+                },
+                modifier = Modifier.align(Alignment.Center),
+            )
+            SessionMusicToggle(
+                isPlaying = musicPlaying,
+                onToggle = onToggleMusic,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
     } else {
-        HaoPrimaryButton(
-            text = "End",
-            onClick = {
-                scope.launch {
-                    graph.sessionManager.endSession(SessionEndMethod.IN_APP)
-                    onNotice(null)
-                }
-            },
-            modifier = Modifier.padding(top = HaoTheme.spacing.xl),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = HaoTheme.spacing.xl),
+        ) {
+            HaoPrimaryButton(
+                text = "End",
+                onClick = {
+                    scope.launch {
+                        graph.sessionManager.endSession(SessionEndMethod.IN_APP)
+                        onNotice(null)
+                    }
+                },
+                modifier = Modifier.align(Alignment.Center),
+            )
+            SessionMusicToggle(
+                isPlaying = musicPlaying,
+                onToggle = onToggleMusic,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WayInChoice(
+    selected: WayIn?,
+    onSelect: (WayIn) -> Unit,
+    onBack: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(HaoTheme.spacing.screenH),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "How you use it",
+            style = HaoTheme.type.heading,
+            color = HaoTheme.colors.ink,
         )
+        Text(
+            text = "The session music follows this choice.",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.lg),
+        )
+        WayInDesktopRows(selected = selected, onSelect = onSelect)
+        if (onBack != null) {
+            HaoTextLink(
+                text = "Not now",
+                onClick = onBack,
+                color = HaoTheme.colors.inkFaint,
+                modifier = Modifier.padding(top = HaoTheme.spacing.lg),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WayInDesktopRows(
+    selected: WayIn?,
+    onSelect: (WayIn) -> Unit,
+) {
+    val options = listOf(
+        Triple(WayIn.PRACTISE, "I practise Falun Dafa.", "Pudu, the official session music, along with protected time."),
+        Triple(WayIn.QUIET, "I'm here for the quiet.", "Protected time and reflections. The bundled session music."),
+        Triple(WayIn.LEARN, "I'd like to know what Falun Dafa is.", "The same quiet session, with the bundled music."),
+    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        options.forEach { (way, title, description) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(way) }
+                    .padding(vertical = HaoTheme.spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HaoSelectionDot(selected = selected == way)
+                Spacer(modifier = Modifier.width(HaoTheme.spacing.md))
+                Column {
+                    Text(text = title, style = HaoTheme.type.body, color = HaoTheme.colors.ink)
+                    Text(text = description, style = HaoTheme.type.caption, color = HaoTheme.colors.inkSoft)
+                }
+            }
+        }
     }
 }
 
