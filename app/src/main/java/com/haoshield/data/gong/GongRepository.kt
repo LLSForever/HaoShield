@@ -6,6 +6,7 @@ import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongPresets
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleStore
+import com.haoshield.domain.gong.GongSchedules
 import com.haoshield.domain.gong.GongSitting
 import com.haoshield.domain.gong.GongStrikeMode
 import com.haoshield.domain.gong.GongStrikeModeStore
@@ -45,9 +46,7 @@ class GongRepository @Inject constructor(
     }
 
     suspend fun seedPresets() {
-        store.seedPresetsOnce {
-            GongPresets.seededOnFirstRun.mapNotNull { GongPresets.byId(it)?.create(newId()) }
-        }
+        store.seedPresetsOnce { GongPresets.seededSchedules() }
     }
 
     suspend fun schedule(scheduleId: String): GongSchedule? =
@@ -66,9 +65,7 @@ class GongRepository @Inject constructor(
     /** Adds a copy of a preset and returns its id. */
     suspend fun addPreset(presetId: String): String? {
         val preset = GongPresets.byId(presetId) ?: return null
-        val schedule = preset.create(newId())
-        save(schedule)
-        return schedule.id
+        return saveNewOrExisting(preset.create(newId()))
     }
 
     /** A blank schedule of the person's own: one strike at seven on the phone's clock. */
@@ -80,6 +77,16 @@ class GongRepository @Inject constructor(
             basis = GongTimeBasis.Local,
             times = listOf(GongTime(id = newId(), hour = 7, minute = 0)),
         )
+        return saveNewOrExisting(schedule)
+    }
+
+    /**
+     * Writes [schedule] unless the same timetable is already stored. Returning the existing id
+     * keeps the editor on a row that load-time deduplication would otherwise collapse away.
+     */
+    private suspend fun saveNewOrExisting(schedule: GongSchedule): String {
+        val existing = store.schedules().firstOrNull { GongSchedules.identicalTimetable(it, schedule) }
+        if (existing != null) return existing.id
         save(schedule)
         return schedule.id
     }
