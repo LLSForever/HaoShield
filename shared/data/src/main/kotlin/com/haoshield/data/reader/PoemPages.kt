@@ -16,7 +16,9 @@ import java.io.IOException
  *
  * The poem asked for is the number in the address fragment (`#3` is the third poem). The lines
  * are the page's own. A line break that only hyphenates a word is joined, because that hyphen
- * belongs to the narrow column and not to the word.
+ * belongs to the narrow column and not to the word. Spaces that the PDF or Word export set
+ * before punctuation are closed up, because the printed line has none. Indent that belongs to
+ * a couplet is kept as indent, not as a stray leading space in the words.
  */
 object PoemPages {
 
@@ -61,35 +63,62 @@ object PoemPages {
         val index = baseUri.substringAfter('#', "").toIntOrNull()?.minus(1)
         val poem = when {
             index != null && index in poems.indices -> poems[index]
-            else -> poems.firstOrNull { letters(it.title) == letters(chapterTitle) } ?: poems.first()
+            else -> poems.firstOrNull { poem ->
+                val chapter = letters(chapterTitle)
+                chapter == letters(poem.title) ||
+                    chapter == letters(poem.title + (poem.subtitle ?: ""))
+            } ?: poems.first()
         }
         return poem.blocks()
     }
 
-    private data class Poem(val title: String, val lines: List<String>, val footnotes: List<String>) {
+    private data class VerseLine(val text: String, val indent: Int = 0)
+
+    private data class Poem(
+        val title: String,
+        val lines: List<VerseLine>,
+        val footnotes: List<String>,
+        val subtitle: String? = null,
+    ) {
         fun blocks(): List<ReaderBlock> {
             val blocks = mutableListOf<ReaderBlock>()
-            fun add(kind: Kind, text: String) {
-                blocks += ReaderBlock(index = blocks.size, kind = kind, text = text, section = null)
+            fun add(kind: Kind, text: String, indent: Int = 0) {
+                blocks += ReaderBlock(
+                    index = blocks.size,
+                    kind = kind,
+                    text = text,
+                    section = null,
+                    indent = indent,
+                )
             }
             add(Kind.CHAPTER_TITLE, title)
+            if (!subtitle.isNullOrEmpty()) add(Kind.SUBTITLE, subtitle)
             var previousBlank = false
-            for (raw in lines) {
-                val shown = verseText(raw)
+            for ((i, raw) in lines.withIndex()) {
+                val shown = tidy(raw.text)
                 if (shown.isEmpty()) {
-                    if (!previousBlank && blocks.last().kind != Kind.CHAPTER_TITLE) add(Kind.STANZA_BREAK, "")
+                    val next = lines.drop(i + 1).firstOrNull { tidy(it.text).isNotEmpty() }
+                    if (next != null && isDate(tidy(next.text))) continue
+                    if (!previousBlank && blocks.last().kind != Kind.CHAPTER_TITLE &&
+                        blocks.last().kind != Kind.SUBTITLE
+                    ) {
+                        add(Kind.STANZA_BREAK, "")
+                    }
                     previousBlank = true
                     continue
                 }
                 previousBlank = false
+                val followsDate = blocks.lastOrNull()?.kind == Kind.COLOPHON
                 val kind = when {
                     isDate(shown) -> Kind.COLOPHON
+                    followsDate && raw.indent > 0 && shown.length <= 48 -> Kind.COLOPHON
+                    isSubtitle(shown) && blocks.none { it.kind == Kind.VERSE } -> Kind.SUBTITLE
                     shown.startsWith("Note") || shown.startsWith("*") -> Kind.FOOTNOTE
                     else -> Kind.VERSE
                 }
-                add(kind, shown)
+                add(kind, shown, indent = if (kind == Kind.VERSE || kind == Kind.COLOPHON) raw.indent else 0)
             }
-            footnotes.forEach { add(Kind.FOOTNOTE, it) }
+            footnotes.forEach { add(Kind.FOOTNOTE, tidy(it)) }
             return blocks
         }
     }
@@ -101,7 +130,7 @@ object PoemPages {
             if (page.any { DOTS.containsMatchIn(it.text) }) continue
             val body = withoutFooter(page)
             if (body.isEmpty()) continue
-            val first = clean(body.first().text)
+            val first = tidy(body.first().text)
             if (notes != null || first.startsWith("p. ") || first.startsWith("endnote", ignoreCase = true)) {
                 if (notes == null) {
                     notes = PoemBuilder("Endnotes")
@@ -125,17 +154,23 @@ object PoemPages {
     }
 
     private class PoemBuilder(val title: String) {
-        private val lines = mutableListOf<String>()
+        private val lines = mutableListOf<VerseLine>()
+        private var subtitle: String? = null
         fun append(body: List<PdfTextLine>, skip: Int) {
-            val rest = body.drop(skip)
+            var rest = body.drop(skip)
+            if (subtitle == null && rest.isNotEmpty() && isSubtitle(tidy(rest.first().text))) {
+                subtitle = tidy(rest.first().text)
+                rest = rest.drop(1)
+            }
+            val left = rest.filter { indentOfPdf(it, 0f) == 0 }.minOfOrNull { it.x } ?: 0f
             var previous: PdfTextLine? = null
             for (line in rest) {
-                if (previous != null && line.y - previous.y > STANZA_GAP) lines += ""
-                lines += line.text
+                if (previous != null && line.y - previous.y > STANZA_GAP) lines += VerseLine("")
+                lines += VerseLine(line.text, indentOfPdf(line, left))
                 previous = line
             }
         }
-        fun build(): Poem = Poem(title, joinHyphens(lines), emptyList())
+        fun build(): Poem = Poem(title, joinHyphens(lines), emptyList(), subtitle)
     }
 
     private fun withoutFooter(page: List<PdfTextLine>): List<PdfTextLine> {
@@ -148,11 +183,15 @@ object PoemPages {
     private fun titleOf(body: List<PdfTextLine>): String? {
         if (body.size < 2) return null
         val firstGap = body[1].y - body[0].y
-        if (firstGap > TITLE_GAP) return clean(body[0].text)
+        if (firstGap > TITLE_GAP) return tidy(body[0].text)
+        if (isSubtitle(tidy(body[1].text))) return tidy(body[0].text)
         if (body.size > 2) {
-            val secondGap = body[2].y - body[1].y
-            if (secondGap > TITLE_GAP && firstGap < TITLE_GAP) {
-                return clean(body[0].text + " " + body[1].text)
+            val after = if (body.size > 3 && isSubtitle(tidy(body[2].text))) 3 else 2
+            if (after < body.size) {
+                val closeGap = body[after].y - body[after - 1].y
+                if (closeGap > TITLE_GAP && firstGap < TITLE_GAP) {
+                    return tidy(body[0].text + " " + body[1].text)
+                }
             }
         }
         return null
@@ -161,8 +200,11 @@ object PoemPages {
     private fun titleLines(body: List<PdfTextLine>): Int {
         if (body.size < 2) return 1
         val firstGap = body[1].y - body[0].y
-        if (firstGap > TITLE_GAP) return 1
-        return 2
+        return when {
+            firstGap > TITLE_GAP -> 1
+            isSubtitle(tidy(body[1].text)) -> 1
+            else -> 2
+        }
     }
 
     private fun isCover(title: String): Boolean {
@@ -172,13 +214,14 @@ object PoemPages {
 
     private fun englishPoems(document: Document): List<Poem> {
         val footnotes = document.select("[id^=ftn], [id^=_ftn]").mapNotNull { note ->
-            val text = clean(note.text())
+            val text = tidy(note.text())
             text.takeIf { it.isNotEmpty() }?.let { noteKey(note.id()) to it }
         }.toMap()
         val poems = mutableListOf<Draft>()
         for (paragraph in document.select("p")) {
             if (inFootnote(paragraph)) continue
-            val text = clean(paragraph.text())
+            val raw = paragraph.wholeText()
+            val text = tidy(raw)
             if (paragraph.className().contains("PoemTitle")) {
                 if (text.isNotEmpty()) poems += Draft(text)
             }
@@ -188,17 +231,22 @@ object PoemPages {
             }
             poem.notes += refs
             if (paragraph.className().contains("PoemTitle")) continue
-            if (text.isEmpty()) poem.lines += "" else poem.lines += text
+            if (poem.subtitle == null && poem.lines.isEmpty() && isSubtitle(text)) {
+                poem.subtitle = text
+                continue
+            }
+            if (text.isEmpty()) poem.lines += VerseLine("") else poem.lines += VerseLine(text, indentOfHtml(raw))
         }
         return poems.map { draft ->
             val notes = draft.notes.mapNotNull { footnotes[it] }.distinct()
-            Poem(draft.title, draft.lines, notes)
+            Poem(draft.title, draft.lines, notes, draft.subtitle)
         }
     }
 
     private class Draft(val title: String) {
-        val lines = mutableListOf<String>()
+        val lines = mutableListOf<VerseLine>()
         val notes = mutableListOf<String>()
+        var subtitle: String? = null
     }
 
     private fun chinesePoems(document: Document): List<Poem> {
@@ -211,24 +259,24 @@ object PoemPages {
             val name = anchor.attr("name")
             if (!seen.add(name)) continue
             val cell = anchor.parents().firstOrNull { it.normalName() == "td" } ?: continue
-            val title = clean(cell.select("font[size=4]").first()?.text().orEmpty())
+            val title = tidy(cell.select("font[size=4]").first()?.text().orEmpty())
             if (title.isEmpty()) continue
             val segments = segmentsOf(cell)
-            val body = mutableListOf<String>()
+            val body = mutableListOf<VerseLine>()
             var removedTitle = false
             for (segment in segments) {
-                val text = clean(segment)
+                val text = tidy(segment)
                 if (text.isEmpty()) {
-                    body += ""
+                    body += VerseLine("")
                     continue
                 }
                 if (!removedTitle && (text == title || text.startsWith(title))) {
                     removedTitle = true
                     val rest = text.removePrefix(title).trim()
-                    if (rest.isNotEmpty()) body += rest
+                    if (rest.isNotEmpty()) body += VerseLine(rest)
                     continue
                 }
-                body += text
+                body += VerseLine(text)
             }
             poems += Poem(title, body, emptyList())
         }
@@ -254,13 +302,13 @@ object PoemPages {
     private fun inFootnote(element: Element): Boolean =
         element.className().contains("Footnote") || element.parents().any { it.id().startsWith("ftn") }
 
-    private fun joinHyphens(lines: List<String>): List<String> {
-        val joined = mutableListOf<String>()
+    private fun joinHyphens(lines: List<VerseLine>): List<VerseLine> {
+        val joined = mutableListOf<VerseLine>()
         for (line in lines) {
             val previous = joined.lastOrNull()
-            val next = line.trimStart()
-            if (previous != null && previous.endsWith("-") && next.firstOrNull()?.isLowerCase() == true) {
-                joined[joined.lastIndex] = previous.dropLast(1) + next
+            val next = line.text.trimStart()
+            if (previous != null && previous.text.endsWith("-") && next.firstOrNull()?.isLowerCase() == true) {
+                joined[joined.lastIndex] = previous.copy(text = previous.text.dropLast(1) + next)
             } else {
                 joined += line
             }
@@ -268,16 +316,60 @@ object PoemPages {
         return joined
     }
 
-    /** Keeps one leading space when the line was indented, and collapses the rest. */
-    private fun verseText(raw: String): String {
-        val single = raw.replace("\n", "")
-        val indented = single.startsWith(" ")
-        val collapsed = clean(single)
-        if (collapsed.isEmpty()) return ""
-        return if (indented) " $collapsed" else collapsed
+    /**
+     * Collapses the spacing that extraction added, and closes the gap PDF glyph positions leave
+     * before punctuation. The words and the punctuation themselves stay as the page has them.
+     * A full-width space inside a Chinese line is kept.
+     */
+    private fun tidy(text: String): String {
+        val ascii = buildString(text.length) {
+            text.forEach { ch ->
+                append(
+                    when (ch) {
+                        '\u00A0', '\n', '\r', '\t' -> ' '
+                        else -> ch
+                    },
+                )
+            }
+        }
+        return ascii
+            .replace(Regex(" {2,}"), " ")
+            .replace(Regex(" +([,.;:!?])"), "$1")
+            .replace(Regex(" ([’'])"), "$1")
+            .replace(Regex("(\\p{L}) +-(\\p{L})"), "$1-$2")
+            .trim()
     }
 
-    private fun clean(text: String): String = text.replace(Regex("\\s+"), " ").trim()
+    private fun indentOfHtml(raw: String): Int {
+        var n = 0
+        for (ch in raw) {
+            when (ch) {
+                ' ', '\u00A0' -> n++
+                '\t' -> n += 4
+                '\n', '\r' -> continue
+                else -> break
+            }
+        }
+        return when {
+            n >= 4 -> 2
+            n >= 1 -> 1
+            else -> 0
+        }
+    }
+
+    private fun indentOfPdf(line: PdfTextLine, left: Float): Int {
+        if (line.text.startsWith(" ") || line.text.startsWith("\u00A0") || line.text.startsWith("\t")) {
+            val deeper = line.text.takeWhile { it == ' ' || it == '\u00A0' || it == '\t' }.length
+            return if (deeper >= 4) 2 else 1
+        }
+        if (left > 0f && line.x - left > INDENT_X) {
+            return if (line.x - left > INDENT_X * 2) 2 else 1
+        }
+        return 0
+    }
+
+    private fun isSubtitle(line: String): Boolean =
+        line.length in 3..40 && line.startsWith("(") && line.endsWith(")")
 
     private fun letters(text: String) = buildString {
         text.forEach { if (it.isLetterOrDigit()) append(it.lowercaseChar()) }
@@ -286,6 +378,12 @@ object PoemPages {
     private fun isDate(line: String): Boolean {
         val text = line.trim()
         if (MONTH.containsMatchIn(text)) return true
+        if (REVISED.containsMatchIn(text)) return true
+        if (text.length <= 40 && YEAR.containsMatchIn(text) &&
+            (MONTH_ANYWHERE.containsMatchIn(text) || text.contains("New Year", ignoreCase = true))
+        ) {
+            return true
+        }
         return text.length <= 40 && text.contains('年') && (text.contains('月') || text.contains('日'))
     }
 
@@ -297,9 +395,15 @@ object PoemPages {
     private val MONTH = Regex(
         "^(January|February|March|April|May|June|July|August|September|October|November|December|Spring|Summer|Autumn|Fall|Winter)\\b",
     )
+    private val MONTH_ANYWHERE = Regex(
+        "\\b(January|February|March|April|May|June|July|August|September|October|November|December|Spring|Summer|Autumn|Fall|Winter)\\b",
+    )
+    private val YEAR = Regex("\\b(19|20)\\d{2}\\b")
+    private val REVISED = Regex("^Revised\\b", RegexOption.IGNORE_CASE)
     private const val BREAK = "\u0001"
     private const val TITLE_GAP = 26f
     private const val STANZA_GAP = 26f
     private const val FOOTER_BAND = 30f
     private const val MAX_TEXT_ON_A_SCAN = 80
+    private const val INDENT_X = 8f
 }

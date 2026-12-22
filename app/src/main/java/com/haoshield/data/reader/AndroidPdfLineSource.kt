@@ -48,11 +48,12 @@ class AndroidPdfLineSource @Inject constructor(
         override fun writeString(text: String, textPositions: List<TextPosition>) {
             if (textPositions.isEmpty() || text.isBlank()) return
             val y = textPositions[0].yDirAdj
+            val x = textPositions[0].xDirAdj
             val last = current.lastOrNull()
             if (last != null && kotlin.math.abs(last.y - y) < 1.5f) {
                 current[current.lastIndex] = last.copy(text = last.text + text)
             } else {
-                current += PdfTextLine(y, text)
+                current += PdfTextLine(y, text, x)
             }
         }
     }

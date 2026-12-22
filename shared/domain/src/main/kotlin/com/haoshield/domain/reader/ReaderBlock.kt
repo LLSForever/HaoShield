@@ -17,11 +17,19 @@ data class ReaderBlock(
     val section: String?,
     /** True on the heading that opens [section]. */
     val startsSection: Boolean = false,
+    /**
+     * How far a verse line sits in from the poem's left edge. The original Hong Yin pages
+     * indent the second line of a couplet; 0 is a flush line.
+     */
+    val indent: Int = 0,
 ) {
     enum class Kind {
         CHAPTER_TITLE,
         HEADING,
         PARAGRAPH,
+
+        /** A parenthetical note under a poem's title, such as the verse form. */
+        SUBTITLE,
 
         /** One line of a poem, kept as its own line. */
         VERSE,
