@@ -11,15 +11,18 @@ import android.os.Looper
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.haoshield.domain.gong.GongSound
+import com.haoshield.domain.gong.GongStrikeMode
+import com.haoshield.domain.gong.GongStrikePlan
 import dagger.hilt.android.EntryPointAccessors
 
 /**
- * Lives only while a gong is sounding.
+ * Lives only while a gong is striking.
  *
- * Woken by the alarm, it shows the sitting's notice, strikes the gong and goes away again once the
- * sound has faded — a dozen seconds or so. Being a foreground service for that time is what keeps
- * Android from cutting the tail of the gong off when the phone is asleep. The notice stays behind
- * after it goes, until the sitting is over.
+ * Woken by the alarm, it shows the sitting's notice, strikes the gong — sound, pulse, or both —
+ * and goes away again once that has finished. A sounding gong takes a dozen seconds to fade; a
+ * pulse alone is over in a moment. Being a foreground service for that time is what keeps Android
+ * from cutting the strike off when the phone is asleep. The notice stays behind after it goes,
+ * until the sitting is over.
  */
 class GongPlayerService : Service() {
 
@@ -27,9 +30,12 @@ class GongPlayerService : Service() {
     private var strikesInProgress = 0
     private var lastNotice: GongNotice? = null
 
-    private val player: GongSoundPlayer by lazy {
-        EntryPointAccessors.fromApplication(applicationContext, GongEntryPoint::class.java).player()
+    private val deps: GongEntryPoint by lazy {
+        EntryPointAccessors.fromApplication(applicationContext, GongEntryPoint::class.java)
     }
+
+    private val player: GongSoundPlayer get() = deps.player()
+    private val vibrator: GongStrikeVibrator get() = deps.vibrator()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,6 +48,7 @@ class GongPlayerService : Service() {
         val notice = intent?.let(GongNotice::readFrom)
         if (intent?.action == ACTION_STOP || notice == null) {
             player.stopAll()
+            vibrator.cancel()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -60,27 +67,42 @@ class GongPlayerService : Service() {
         )
 
         val audible = intent.getBooleanExtra(EXTRA_AUDIBLE, true)
+        val mode = GongStrikeMode.fromStored(intent.getStringExtra(EXTRA_MODE))
+        val plan = GongStrikePlan.of(mode, audible)
         val sound = GongSound.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SOUND) }
-        if (!audible || sound == null) {
+        val playSound = plan.playSound && sound != null
+        if (!playSound && !plan.vibrate) {
             finishIfQuiet()
             return START_NOT_STICKY
         }
 
-        strikesInProgress++
-        player.strike(sound, intent.getFloatExtra(EXTRA_VOLUME, 1f)) {
-            handler.post {
-                strikesInProgress = (strikesInProgress - 1).coerceAtLeast(0)
-                finishIfQuiet()
+        if (sound != null && playSound) {
+            strikesInProgress++
+            player.strike(sound, intent.getFloatExtra(EXTRA_VOLUME, 1f)) {
+                handler.post { strikeFinished() }
             }
         }
-        // However the sound ends, the service does not outlive it by much.
-        handler.postDelayed(::forceFinish, MAX_LIFETIME_MILLIS)
+        if (plan.vibrate) {
+            strikesInProgress++
+            vibrator.pulse {
+                handler.post { strikeFinished() }
+            }
+        }
+        // However the strike ends, the service does not outlive it by much. A pulse alone is
+        // over well before a sounding gong's fade.
+        val lifetime = if (playSound) MAX_LIFETIME_MILLIS else VIBRATE_LIFETIME_MILLIS
+        handler.postDelayed(::forceFinish, lifetime)
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    private fun strikeFinished() {
+        strikesInProgress = (strikesInProgress - 1).coerceAtLeast(0)
+        finishIfQuiet()
     }
 
     private fun finishIfQuiet() {
@@ -100,6 +122,7 @@ class GongPlayerService : Service() {
 
     private fun forceFinish() {
         player.stopAll()
+        vibrator.cancel()
         strikesInProgress = 0
         finishIfQuiet()
     }
@@ -109,7 +132,9 @@ class GongPlayerService : Service() {
         private const val EXTRA_SOUND = "gong.sound"
         private const val EXTRA_VOLUME = "gong.volume"
         private const val EXTRA_AUDIBLE = "gong.audible"
+        private const val EXTRA_MODE = "gong.mode"
         private const val MAX_LIFETIME_MILLIS = 45_000L
+        private const val VIBRATE_LIFETIME_MILLIS = 2_000L
 
         /**
          * Starts a strike. False when Android refuses to start the service from the background —
@@ -121,11 +146,13 @@ class GongPlayerService : Service() {
             sound: GongSound,
             volume: Float,
             audible: Boolean,
+            mode: GongStrikeMode = GongStrikeMode.DEFAULT,
         ): Boolean {
             val intent = notice.writeTo(Intent(context, GongPlayerService::class.java))
                 .putExtra(EXTRA_SOUND, sound.name)
                 .putExtra(EXTRA_VOLUME, volume)
                 .putExtra(EXTRA_AUDIBLE, audible)
+                .putExtra(EXTRA_MODE, mode.name)
             return runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
         }
 

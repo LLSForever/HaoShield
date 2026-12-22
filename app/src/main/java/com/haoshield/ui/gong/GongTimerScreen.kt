@@ -74,6 +74,7 @@ import com.haoshield.domain.ScreenRest
 import com.haoshield.domain.gong.GongCountdown
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongSittingProgress
+import com.haoshield.domain.gong.GongStrikeMode
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
 import com.haoshield.ui.rest.RestHint
@@ -241,10 +242,12 @@ fun GongTimerScreen(
             GongMenu(
                 schedules = uiState.schedules,
                 ringsOnTime = uiState.ringsOnTime,
+                strikeMode = uiState.strikeMode,
                 onToggle = { schedule, on ->
                     if (on) askForNotices()
                     viewModel.onToggle(schedule, on)
                 },
+                onStrikeMode = viewModel::onStrikeMode,
                 onOpenSchedule = onOpenSchedule,
                 onOpenSchedules = onOpenSchedules,
                 onAllowExact = {
@@ -503,7 +506,9 @@ private fun MenuMark(open: Boolean, onClick: () -> Unit) {
 private fun GongMenu(
     schedules: List<GongSchedule>,
     ringsOnTime: Boolean,
+    strikeMode: GongStrikeMode,
     onToggle: (GongSchedule, Boolean) -> Unit,
+    onStrikeMode: (GongStrikeMode) -> Unit,
     onOpenSchedule: (String) -> Unit,
     onOpenSchedules: () -> Unit,
     onAllowExact: () -> Unit,
@@ -525,7 +530,7 @@ private fun GongMenu(
             color = HaoTheme.colors.ink,
         )
         Text(
-            text = "The timetable sounds at your alarm volume, whether this page is open or not.",
+            text = "The timetable keeps time whether this page is open or not. Sound plays at your alarm volume.",
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkSoft,
             modifier = Modifier.padding(top = HaoTheme.spacing.xs),
@@ -537,6 +542,16 @@ private fun GongMenu(
                     "it a gong can arrive several minutes late.",
                 action = "Allow exact timing",
                 onAction = onAllowExact,
+            )
+        }
+
+        HaoSectionLabel("HOW IT STRIKES", topDivider = true)
+        GongStrikeMode.entries.forEach { mode ->
+            GongChoiceRow(
+                title = mode.displayName,
+                description = mode.description,
+                selected = strikeMode == mode,
+                onClick = { onStrikeMode(mode) },
             )
         }
 

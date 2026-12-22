@@ -13,6 +13,7 @@ import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRing
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongSittingProgress
+import com.haoshield.domain.gong.GongStrikeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -36,6 +37,7 @@ data class GongTimerUiState(
     val playing: GongSchedule? = null,
     val nextRing: GongRing? = null,
     val ringsOnTime: Boolean = true,
+    val strikeMode: GongStrikeMode = GongStrikeMode.DEFAULT,
 ) {
     val running: Boolean get() = progress != null
 }
@@ -108,6 +110,8 @@ class GongTimerViewModel @Inject constructor(
             ).firstOrNull(),
             ringsOnTime = snapshot.ringsOnTime,
         )
+    }.combine(repository.observeStrikeMode()) { state, mode ->
+        state.copy(strikeMode = mode)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GongTimerUiState())
 
     fun refreshPermission() {
@@ -139,6 +143,10 @@ class GongTimerViewModel @Inject constructor(
 
     fun onToggle(schedule: GongSchedule, enabled: Boolean) {
         viewModelScope.launch { repository.save(schedule.copy(enabled = enabled)) }
+    }
+
+    fun onStrikeMode(mode: GongStrikeMode) {
+        viewModelScope.launch { repository.setStrikeMode(mode) }
     }
 
     private data class GongTimerSnapshot(
