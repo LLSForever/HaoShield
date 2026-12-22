@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.haoshield.data.lock.StayOnProtectionLocks
 import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
@@ -150,6 +151,28 @@ class SettingsPreferencesDataStore @Inject constructor(
             else -> AccessibilityButtonAction.OPEN_APP
         }
 
+    // --- Stay on the protection screen (Android only) ---
+
+    fun observeStayOnProtectionLocks(): Flow<StayOnProtectionLocks> =
+        dataStore.data.map { preferences -> preferences.readStayOnProtectionLocks() }
+
+    suspend fun getStayOnProtectionLocks(): StayOnProtectionLocks =
+        dataStore.data.first().readStayOnProtectionLocks()
+
+    suspend fun setSnapBackIfLeave(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[Keys.SNAP_BACK_IF_LEAVE] = enabled }
+    }
+
+    suspend fun setPinScreen(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[Keys.PIN_SCREEN] = enabled }
+    }
+
+    private fun Preferences.readStayOnProtectionLocks(): StayOnProtectionLocks =
+        StayOnProtectionLocks.fromStored(
+            snapBackIfLeave = this[Keys.SNAP_BACK_IF_LEAVE],
+            pinScreen = this[Keys.PIN_SCREEN],
+        )
+
     // --- First-run intro ---
 
     override fun observeHasSeenIntro(): Flow<Boolean> =
@@ -177,5 +200,7 @@ class SettingsPreferencesDataStore @Inject constructor(
         val STRICT_APPLIED = booleanPreferencesKey("strict_blocking_applied")
         val STRICT_SUSPENDED = stringSetPreferencesKey("strict_suspended_packages")
         val ACCESSIBILITY_BUTTON_ACTION = stringPreferencesKey("accessibility_button_action")
+        val SNAP_BACK_IF_LEAVE = booleanPreferencesKey("snap_back_if_leave")
+        val PIN_SCREEN = booleanPreferencesKey("pin_screen")
     }
 }

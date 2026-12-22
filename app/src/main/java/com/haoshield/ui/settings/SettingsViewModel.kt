@@ -7,6 +7,8 @@ import com.haoshield.data.focus.DoNotDisturbPreferences
 import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.gong.GongRepository
 import com.haoshield.data.local.SettingsPreferencesDataStore
+import com.haoshield.data.lock.StayOnProtectionLocks
+import com.haoshield.data.permission.ShieldPermissions
 import com.haoshield.data.root.RootShell
 import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
@@ -54,6 +56,12 @@ data class DoNotDisturbSetting(
     val accessGranted: Boolean = false,
 )
 
+/** The two optional locks, and whether snap-back can actually run. */
+data class StayOnProtectionSetting(
+    val locks: StayOnProtectionLocks = StayOnProtectionLocks.DEFAULT,
+    val accessibilityEnabled: Boolean = false,
+)
+
 private data class SessionToggles(
     val ambient: Boolean,
     val strict: Boolean,
@@ -73,9 +81,11 @@ class SettingsViewModel @Inject constructor(
     private val doNotDisturbPreferences: DoNotDisturbPreferences,
     private val doNotDisturb: ProtectedTimeDoNotDisturb,
     private val gongRepository: GongRepository,
+    private val shieldPermissions: ShieldPermissions,
 ) : ViewModel() {
 
     private val doNotDisturbAccess = MutableStateFlow(doNotDisturb.isAccessGranted())
+    private val accessibilityEnabled = MutableStateFlow(shieldPermissions.isAccessibilityServiceEnabled())
 
     val doNotDisturbSetting: StateFlow<DoNotDisturbSetting> = combine(
         doNotDisturbPreferences.observeEnabled(),
@@ -85,6 +95,18 @@ class SettingsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = DoNotDisturbSetting(accessGranted = doNotDisturbAccess.value),
+        )
+
+    val stayOnProtectionSetting: StateFlow<StayOnProtectionSetting> = combine(
+        androidSettings.observeStayOnProtectionLocks(),
+        accessibilityEnabled,
+    ) { locks, accessibility -> StayOnProtectionSetting(locks, accessibility) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = StayOnProtectionSetting(
+                accessibilityEnabled = accessibilityEnabled.value,
+            ),
         )
 
     // Passive check (no su invocation, no root prompt) — just whether Strict mode can be offered.
@@ -162,6 +184,7 @@ class SettingsViewModel @Inject constructor(
     fun onResume() {
         doNotDisturbAccess.value = doNotDisturb.isAccessGranted()
         doNotDisturb.reapply()
+        accessibilityEnabled.value = shieldPermissions.isAccessibilityServiceEnabled()
     }
 
     fun doNotDisturbAccessIntent() = doNotDisturb.accessSettingsIntent()
@@ -184,5 +207,13 @@ class SettingsViewModel @Inject constructor(
                 strictBlockingController.releaseAll()
             }
         }
+    }
+
+    fun onToggleSnapBackIfLeave(enabled: Boolean) {
+        viewModelScope.launch { androidSettings.setSnapBackIfLeave(enabled) }
+    }
+
+    fun onTogglePinScreen(enabled: Boolean) {
+        viewModelScope.launch { androidSettings.setPinScreen(enabled) }
     }
 }
