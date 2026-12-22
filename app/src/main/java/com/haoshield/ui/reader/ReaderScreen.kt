@@ -267,6 +267,12 @@ private fun ChapterText(
                     text = block.text,
                     style = styles.chapterTitle,
                     color = HaoTheme.colors.ink,
+                    modifier = Modifier.padding(bottom = headingGap / 2),
+                )
+                ReaderBlock.Kind.SUBTITLE -> Text(
+                    text = block.text,
+                    style = styles.subtitle,
+                    color = HaoTheme.colors.inkSoft,
                     modifier = Modifier.padding(bottom = headingGap),
                 )
                 ReaderBlock.Kind.HEADING -> Text(
@@ -286,26 +292,32 @@ private fun ChapterText(
                         .placeMark(block.index == markedBlockIndex, margin, styles.paragraph.lineHeight),
                 )
                 // A poem's lines sit close, with a blank line only where the stanza breaks.
+                // Indent is padding, so a long line that wraps stays in the couplet's column
+                // instead of dropping back to the left margin.
                 ReaderBlock.Kind.VERSE -> Text(
                     text = block.text,
-                    style = styles.paragraph,
+                    style = styles.verse,
                     color = HaoTheme.colors.ink,
                     modifier = Modifier
-                        .padding(bottom = 2.dp)
-                        .placeMark(block.index == markedBlockIndex, margin, styles.paragraph.lineHeight),
+                        .padding(start = verseIndent(block.indent), bottom = 2.dp)
+                        .placeMark(block.index == markedBlockIndex, margin, styles.verse.lineHeight),
                 )
                 ReaderBlock.Kind.STANZA_BREAK -> Spacer(modifier = Modifier.height(headingGap))
                 ReaderBlock.Kind.COLOPHON -> Text(
                     text = block.text,
                     style = styles.paragraph,
                     color = HaoTheme.colors.inkSoft,
-                    modifier = Modifier.padding(top = headingGap, bottom = paragraphGap),
+                    modifier = Modifier.padding(
+                        start = verseIndent(block.indent),
+                        top = headingGap,
+                        bottom = paragraphGap,
+                    ),
                 )
                 ReaderBlock.Kind.FOOTNOTE -> Text(
                     text = block.text,
                     style = HaoTheme.type.caption,
                     color = HaoTheme.colors.inkSoft,
-                    modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.sm),
+                    modifier = Modifier.padding(top = HaoTheme.spacing.md, bottom = HaoTheme.spacing.sm),
                 )
                 ReaderBlock.Kind.PICTURE -> {
                     val pictureIndex = blocks.subList(0, block.index + 1).count { it.kind == ReaderBlock.Kind.PICTURE } - 1
@@ -481,6 +493,8 @@ private fun Modifier.placeMark(marked: Boolean, margin: Dp, firstLineHeight: Tex
             drawPath(ribbon, color)
         }
 }
+
+private fun verseIndent(level: Int) = (level.coerceAtLeast(0) * 20).dp
 
 private val MARK_WIDTH = 6.dp
 private val MARK_HEIGHT = 11.dp

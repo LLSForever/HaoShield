@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
@@ -59,6 +60,9 @@ data class ReaderTextStyles(
     val chapterTitle: TextStyle,
     val heading: TextStyle,
     val paragraph: TextStyle,
+    /** Verse sits a little closer than prose, so a stanza reads as one breath. */
+    val verse: TextStyle,
+    val subtitle: TextStyle,
     /** Space under a paragraph, in sp so it scales with the text. */
     val paragraphGap: TextUnit,
 )
@@ -91,6 +95,10 @@ fun readerTextStyles(language: ReaderLanguage, settings: ReaderSettings): Reader
             },
         ),
         paragraph = paragraph,
+        verse = paragraph.copy(
+            lineHeight = (size * settings.lineSpacing.coerceAtMost(1.35f)).sp,
+        ),
+        subtitle = paragraph.copy(fontStyle = FontStyle.Italic),
         paragraphGap = (size * settings.lineSpacing * settings.paragraphSpacing).sp,
     )
 }

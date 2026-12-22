@@ -158,6 +158,7 @@ class BookPageParserTest {
         assertEquals(listOf("The opening line of the poem.", "Its second line, still in the stanza."), verses(blocks).take(2))
         assertTrue(blocks.any { it.kind == Kind.STANZA_BREAK })
         assertEquals("March 6, 1996", blocks.last { it.kind == Kind.COLOPHON }.text)
+        assertTrue(blocks.none { it.text.startsWith(" ") })
         assertTrue(blocks.none { it.text == "Second Verse" })
 
         val second = parser.parse(html.toByteArray(), "https://en.falundafa.org/eng/book.htm#2", "Second Verse")
@@ -250,11 +251,86 @@ class BookPageParserTest {
             assertEquals(chapter.url, chapter.title, blocks.first().text)
             assertEquals(Kind.CHAPTER_TITLE, blocks.first().kind)
             assertTrue(blocks.none { it.text == edition.chapters[1].title })
+            assertTrue(verses(blocks).none { it.startsWith(" ") || it.startsWith("\u00A0") })
+            assertTrue(verses(blocks).none { SPACE_BEFORE_PUNCTUATION.containsMatchIn(it) })
         }
+    }
+
+    @Test
+    fun `Hong Yin HTML keeps wrapped lines, couplet indent, subtitle, stanza and date`() {
+        val html = """
+            <html><body>
+            <p class="PoemTitle"><b>A Couplet by the
+                River</b></p>
+            <p>(in couplet form)</p>
+            <p>The mill wheel turns beside the
+                quiet bank</p>
+            <p>&nbsp;&nbsp;and the water answers it</p>
+            <p>A second couplet opens here</p>
+            <p>&nbsp;&nbsp;&nbsp;&nbsp;still in the same stanza</p>
+            <p>&nbsp;</p>
+            <p>After the pause the river widens</p>
+            <p>Summer of 2013</p>
+            <p class="PoemTitle"><b>Another Verse</b></p>
+            <p>Only one line here.</p>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(html.toByteArray(), "https://en.falundafa.org/eng/book.htm#1", "A Couplet by the River")
+        assertEquals("A Couplet by the River", blocks.first().text)
+        assertEquals(Kind.SUBTITLE, blocks[1].kind)
+        assertEquals("(in couplet form)", blocks[1].text)
+        val verse = blocks.filter { it.kind == Kind.VERSE }
+        assertEquals("The mill wheel turns beside the quiet bank", verse[0].text)
+        assertEquals(0, verse[0].indent)
+        assertEquals("and the water answers it", verse[1].text)
+        assertEquals(1, verse[1].indent)
+        assertEquals("still in the same stanza", verse[3].text)
+        assertEquals(2, verse[3].indent)
+        assertTrue(blocks.any { it.kind == Kind.STANZA_BREAK })
+        assertEquals("Summer of 2013", blocks.last { it.kind == Kind.COLOPHON }.text)
+        assertTrue(verse.none { it.text.startsWith(" ") })
+        assertTrue(blocks.none { it.text == "Another Verse" })
+    }
+
+    @Test
+    fun `a Chinese poem keeps the full-width pause inside the line`() {
+        val html = """
+            <html><body>
+            <table><tr><td>
+              <b><font size="4">問答<a name="01"></a></font></b><br>
+              <br>
+              何為人　情意滿身<br>
+              何為仙　心無牽掛<br>
+              <br>
+              一九九五年十一月十日
+            </td></tr></table>
+            </body></html>
+        """.trimIndent()
+        val blocks = parser.parse(html.toByteArray(), "https://gb.falundafa.org/chigb/book.htm#1", "問答")
+        assertEquals(listOf("何為人　情意滿身", "何為仙　心無牽掛"), verses(blocks))
+        assertEquals("一九九五年十一月十日", blocks.last { it.kind == Kind.COLOPHON }.text)
+    }
+
+    @Test
+    fun `a PDF poem closes extraction spaces and keeps the couplet indent`() {
+        val bytes = coupletPdf()
+        val blocks = parser.parse(bytes, "https://en.falundafa.org/eng/pdf/sample.pdf#1", "問答 English")
+        assertEquals("The Difference Between Asking and Answering", blocks.first().text)
+        val verse = blocks.filter { it.kind == Kind.VERSE }
+        assertEquals("What is a miller?", verse[0].text)
+        assertEquals(0, verse[0].indent)
+        assertEquals("Full is he of flour and grain.", verse[1].text)
+        assertEquals(1, verse[1].indent)
+        assertTrue(verse.none { it.text.startsWith(" ") })
+        assertTrue(verse.none { SPACE_BEFORE_PUNCTUATION.containsMatchIn(it.text) })
+        assertEquals("November 10, 1995", blocks.last { it.kind == Kind.COLOPHON }.text)
+        assertTrue(blocks.none { it.kind == Kind.STANZA_BREAK && it.index == blocks.lastIndex - 1 })
     }
 
     private fun verses(blocks: List<com.haoshield.domain.reader.ReaderBlock>) =
         blocks.filter { it.kind == Kind.VERSE }.map { it.text }
+
+    private val SPACE_BEFORE_PUNCTUATION = Regex("\\s+[,.;:!?]")
 
     private fun twoPoemPdf(): ByteArray {
         val document = org.apache.pdfbox.pdmodel.PDDocument()
@@ -276,6 +352,32 @@ class BookPageParserTest {
         }
         page("First Poem", "A made up opening line.", "June 1, 2000")
         page("Second Poem", "Another made up line.", "June 2, 2000")
+        val out = java.io.ByteArrayOutputStream()
+        document.save(out)
+        document.close()
+        return out.toByteArray()
+    }
+
+    private fun coupletPdf(): ByteArray {
+        val document = org.apache.pdfbox.pdmodel.PDDocument()
+        val pdfPage = org.apache.pdfbox.pdmodel.PDPage()
+        document.addPage(pdfPage)
+        val stream = org.apache.pdfbox.pdmodel.PDPageContentStream(document, pdfPage)
+        stream.beginText()
+        stream.setFont(org.apache.pdfbox.pdmodel.font.PDType1Font.TIMES_BOLD, 16f)
+        stream.newLineAtOffset(72f, 700f)
+        stream.showText("The Difference Between")
+        stream.newLineAtOffset(0f, -22f)
+        stream.showText("Asking and Answering")
+        stream.setFont(org.apache.pdfbox.pdmodel.font.PDType1Font.TIMES_ROMAN, 12f)
+        stream.newLineAtOffset(0f, -36f)
+        stream.showText("What is a miller?")
+        stream.newLineAtOffset(18f, -18f)
+        stream.showText(" Full is he of flour and grain .")
+        stream.newLineAtOffset(-18f, -40f)
+        stream.showText("November 10, 1995")
+        stream.endText()
+        stream.close()
         val out = java.io.ByteArrayOutputStream()
         document.save(out)
         document.close()
