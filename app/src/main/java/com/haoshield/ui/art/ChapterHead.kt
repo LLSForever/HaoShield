@@ -24,8 +24,7 @@ import com.haoshield.ui.theme.HaoTheme
  * leans into a scroll. The drawing keeps to the corner the title leaves empty, so it never sits
  * behind a word, and it is drawn in the quiet ink so it stays a margin, not a picture.
  *
- * The drawings are vector line art (see tools/art/motifs.py) and can be swapped for a finished
- * piece without changing any page.
+ * The drawings are hatched ink pieces, tinted at runtime so they follow Paper and Dusk.
  */
 @Composable
 fun ChapterHead(

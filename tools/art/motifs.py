@@ -1,4 +1,9 @@
-"""Line motifs for Hǎo Shield: one source for the Android vector drawables and their previews.
+"""Line motifs once used as stand-ins for Hǎo Shield's manuscript art.
+
+The shipped pieces are now hatched ink PNGs in drawable-xxhdpi. This script remains as
+the old generator; do not write its output back into res/ unless those placeholders
+are needed again.
+
 Paths use absolute M, L, C, Q and Z only, so the previews can be drawn without an SVG library.
 
 Usage: python3 tools/art/motifs.py app/src/main/res/drawable

@@ -116,11 +116,11 @@ fun IntroScreen(
 private val INTRO_ART_MAX_HEIGHT = 280.dp
 
 private val IntroArt = listOf(
-    R.drawable.line_intro_nature,
-    R.drawable.line_intro_pulled,
-    R.drawable.line_intro_space,
-    R.drawable.line_intro_offers,
-    R.drawable.line_intro_works,
+    R.drawable.ill_intro_nature_ink,
+    R.drawable.ill_intro_pulled_ink,
+    R.drawable.ill_intro_space_ink,
+    R.drawable.ill_intro_offers_ink,
+    R.drawable.ill_intro_works_ink,
 )
 
 @Composable
@@ -141,9 +141,9 @@ private fun IntroPageContent(page: IntroPage, artRes: Int?) {
         }
 
         if (artRes != null) {
-            // Each page opens on one line drawing, a band across the head of the page that runs
-            // off both edges like the tree line on Home: light lines, no shading, nothing behind
-            // the words. Tinted, not baked, so the drawing follows Calm and Dusk.
+            // Each page opens on one ink drawing, a band across the head of the page that runs
+            // off both edges like the tree line on Home: nothing behind the words. Tinted, not
+            // baked, so the drawing follows Calm and Dusk.
             FullBleedArt(
                 drawable = artRes,
                 tint = HaoTheme.colors.inkSoft,

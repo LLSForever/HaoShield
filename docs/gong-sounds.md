@@ -1,9 +1,10 @@
 # The gong timer and its sounds
 
 Practise → Gong timer keeps a gong at the times a practice is kept, like an alarm. The page is
-empty paper: a faint 好, one brushed ensō that plays a sitting and draws itself closed while it
-runs, and the timetable behind the mark in the corner. A tap on empty paper rests the screen,
-the same way protected time does; the sitting and its gongs keep going in the dark.
+empty paper: a faint 好, a hanging temple gong that plays a sitting, a thin ring closing around
+the disc while it runs, and the timetable behind the mark in the corner. A tap on empty paper
+rests the screen, the same way protected time does; the sitting and its gongs keep going in the
+dark.
 
 ## Schedules
 
