@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 fun ReaderControls(
     chapterTitle: String,
     settings: ReaderSettings,
+    lockHint: String,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
 ) {
     Column(
@@ -51,6 +52,14 @@ fun ReaderControls(
     ) {
         Text(
             text = chapterTitle,
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = HaoTheme.spacing.xs),
+        )
+        Text(
+            text = lockHint,
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkSoft,
             modifier = Modifier

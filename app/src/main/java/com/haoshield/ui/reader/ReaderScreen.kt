@@ -14,7 +14,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,13 +48,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -91,7 +91,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * The reading page. Nothing on it but the words until you tap; one tap brings up the controls,
- * and another puts them away.
+ * and another puts them away. A still press-and-hold locks the menu so a stray tap cannot
+ * bring it up; holding again unlocks it. Scrolling and the chapter turns stay live either way.
  *
  * The text cannot be selected or copied. The site's terms don't allow its words to be copied,
  * and a reader that only shows them keeps within that.
@@ -117,8 +118,28 @@ fun ReaderScreen(
     HaoTheme(dark = dark, colors = readerColors(settings.theme, systemDark)) {
         val listState = rememberLazyListState()
         var controlsVisible by rememberSaveable { mutableStateOf(false) }
+        var menuLocked by rememberSaveable { mutableStateOf(false) }
+        var holdProgress by remember { mutableStateOf(0f) }
+        var holdPosition by remember { mutableStateOf<Offset?>(null) }
+        var lockCue by remember { mutableStateOf<String?>(null) }
         val contentsVisible = state.contentsOpen
         val styles = readerTextStyles(state.edition.language, settings)
+        val hapticLock = rememberReaderMenuLockHaptic()
+        val chrome = ReaderMenuChrome(menuVisible = controlsVisible, locked = menuLocked)
+
+        fun applyChrome(next: ReaderMenuChrome) {
+            controlsVisible = next.menuVisible
+            menuLocked = next.locked
+        }
+
+        fun toggleLock() {
+            val next = ReaderMenuChrome(menuVisible = controlsVisible, locked = menuLocked).hold()
+            applyChrome(next)
+            hapticLock()
+            lockCue = readerMenuLockCue(next.locked, state.edition.language)
+        }
+
+        ReaderMenuLockCueEffect(lockCue) { lockCue = null }
 
         // The phone's status bar steps aside while you read. It comes back with the reader's own
         // controls or the contents, and a swipe from the top shows it for a moment.
@@ -128,7 +149,7 @@ fun ReaderScreen(
         SavePlaceWhileReading(state.blocks, listState, viewModel::onPositionSettled)
 
         BackHandler(enabled = contentsVisible || controlsVisible) {
-            if (contentsVisible) viewModel.hideContents() else controlsVisible = false
+            if (contentsVisible) viewModel.hideContents() else applyChrome(chrome.hideMenu())
         }
 
         Box(modifier = Modifier.fillMaxSize().background(HaoTheme.colors.paper)) {
@@ -145,11 +166,30 @@ fun ReaderScreen(
                     nextChapterTitle = state.chapter?.let { state.edition.next(it.id) }?.title,
                     language = state.edition.language,
                     markedBlockIndex = state.markedBlockIndex,
+                    locked = menuLocked,
                     onPreviousChapter = viewModel::openPreviousChapter,
                     onNextChapter = viewModel::openNextChapter,
-                    onTap = { controlsVisible = !controlsVisible },
+                    onTap = {
+                        applyChrome(ReaderMenuChrome(menuVisible = controlsVisible, locked = menuLocked).tap())
+                    },
+                    onHoldProgress = { progress, position ->
+                        holdProgress = progress
+                        holdPosition = position
+                    },
+                    onHoldFinished = {
+                        holdProgress = 0f
+                        holdPosition = null
+                    },
+                    onHoldCompleted = { toggleLock() },
                 )
             }
+
+            ReaderMenuLockOverlay(
+                locked = menuLocked && !contentsVisible,
+                holdProgress = holdProgress,
+                holdPosition = holdPosition,
+                cue = lockCue,
+            )
 
             AnimatedVisibility(
                 visible = controlsVisible && !contentsVisible,
@@ -191,6 +231,7 @@ fun ReaderScreen(
                 ReaderControls(
                     chapterTitle = state.chapter?.title.orEmpty(),
                     settings = settings,
+                    lockHint = readerMenuLockHint(menuLocked, state.edition.language),
                     onChange = viewModel::updateSettings,
                 )
             }
@@ -236,14 +277,22 @@ private fun ChapterText(
     nextChapterTitle: String?,
     language: ReaderLanguage,
     markedBlockIndex: Int?,
+    locked: Boolean,
     onPreviousChapter: () -> Unit,
     onNextChapter: () -> Unit,
     onTap: () -> Unit,
+    onHoldProgress: (Float, Offset) -> Unit,
+    onHoldFinished: () -> Unit,
+    onHoldCompleted: () -> Unit,
 ) {
     val margin = readerMargin(settings.margin)
     val density = LocalDensity.current
     val paragraphGap = with(density) { styles.paragraphGap.toDp() }
     val headingGap = with(density) { styles.paragraph.lineHeight.toDp() }
+    val tap by rememberUpdatedState(onTap)
+    val holdProgress by rememberUpdatedState(onHoldProgress)
+    val holdFinished by rememberUpdatedState(onHoldFinished)
+    val holdCompleted by rememberUpdatedState(onHoldCompleted)
     // Measured as if the status bar were showing, so the page doesn't jump when it hides.
     val top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -252,7 +301,19 @@ private fun ChapterText(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) },
+            .semantics {
+                stateDescription = readerMenuLockCue(locked, language)
+                onLongClick(label = readerMenuLockActionLabel(locked, language)) {
+                    holdCompleted()
+                    true
+                }
+            }
+            .readerMenuGestures(
+                onTap = { tap() },
+                onHoldProgress = { progress, position -> holdProgress(progress, position) },
+                onHoldFinished = { holdFinished() },
+                onHoldCompleted = { holdCompleted() },
+            ),
         contentPadding = PaddingValues(
             start = margin,
             end = margin,
