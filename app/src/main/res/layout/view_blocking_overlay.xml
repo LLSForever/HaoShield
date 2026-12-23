@@ -48,16 +48,17 @@
             android:textColor="@color/hao_ink_soft"
             android:textSize="16sp" />
 
-        <!-- The bell at rest, in the same few light lines as the gong page's bell: stillness
-             that can be woken. Decorative; its white strokes take the ink through the tint,
-             since this View layout cannot read the Compose theme tokens. -->
+        <!-- The temple bell at rest: stillness that can be woken. Decorative; the black ink
+             takes the overlay tint, since this View layout cannot read the Compose theme
+             tokens. Kept at its natural aspect, centred, rather than stretched edge to edge. -->
         <ImageView
             android:layout_width="wrap_content"
-            android:layout_height="112dp"
+            android:layout_height="140dp"
             android:layout_marginTop="24dp"
             android:adjustViewBounds="true"
+            android:scaleType="fitCenter"
             android:importantForAccessibility="no"
-            android:src="@drawable/line_gong_bell"
+            android:src="@drawable/ill_overlay_bell_temple_ink"
             android:tint="@color/hao_ink_soft" />
 
         <TextView

@@ -97,7 +97,7 @@ fun PracticeListScreen(
 
             ChapterHead(
                 title = "Practise",
-                motif = R.drawable.line_branch_pine,
+                motif = R.drawable.ill_branch_pine_ink,
                 modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
             )
             Text(

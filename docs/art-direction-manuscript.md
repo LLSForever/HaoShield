@@ -1,8 +1,8 @@
 # Hǎo Shield art direction: the manuscript
 
 December 2026. This replaces the first direction (`art-direction-midjourney.md`) for
-Read, Practise and the intro cards. The other pieces keep their place until
-they are redrawn. The gong page keeps no drawing: empty paper is the sitting.
+Read, Practise, the intro cards, the blocking overlay and the gong page. The other
+pieces keep their place until they are redrawn.
 
 ## The idea
 
@@ -16,11 +16,11 @@ page.
 
 ## Rules for every piece
 
-- **Line:** one fine line, with a brush's slight taper at most. No hatching, cross-hatching,
-  fills, washes, gradients or paper texture. The shaded moon gate and the heavily drawn
-  pavilion are what to avoid.
-- **Colour:** none in the file. Source art is black ink on white and the app tints it with
-  the page's quiet ink (`inkSoft`), so it follows Calm, Dusk and Black.
+- **Line:** hatched pen-and-ink, matching `ill_home_temple.png`: black strokes whose
+  opacity is the drawing. No colour, washes, gradients or paper texture in the file.
+- **Colour:** none in the file. Source art is transparent black ink and the app tints it
+  with the page's quiet ink (`inkSoft` / `inkFaint` / `stone`), so it follows Calm, Dusk
+  and Black.
 - **Subject:** one specific thing per page, chosen for what the page is for. No scenes.
 - **Space:** at least two thirds of the picture is empty paper.
 - **Place:** at an edge of the page and running off it: hanging from the top, standing on
@@ -34,16 +34,17 @@ page.
 | Page | Drawing | Placement | Shape |
 |---|---|---|---|
 | Home | tree line and temple (kept) | foot of the screen, full width | as it is |
-| Gong | none | the page is empty paper around the ensō | — |
-| Read | a plum branch in blossom | leans in from the top-right corner beside the title | wide, 7:3 |
-| Practise | a pine bough | leans in from the top-right corner beside the title | wide, 7:3 |
-| Intro cards | one motif per card | a band across the head of the card, running off both sides | wide, 8:3 |
+| Gong | hanging temple gong | centre of the page; idle with no ring, running with a thin progress ring around the disc | 759×700 |
+| Read | a plum branch in blossom | leans in from the top-right corner beside the title | 1280×611 |
+| Practise | a pine bough | leans in from the top-right corner beside the title | 1280×585 |
+| Intro cards | one motif per card | a band across the head of the card, running off both sides | 1280 wide |
+| Blocking overlay | temple bell at rest | centred at its natural aspect | 720×557 |
 
 ## What's in the app now
 
-The pieces in the table are drawn in code as vector line art (`tools/art/motifs.py`
-writes `app/src/main/res/drawable/line_*.xml`). They are stand-ins for finished art, so
-each can be swapped for a Midjourney piece without changing the page.
+The finished pieces live in `app/src/main/res/drawable-xxhdpi/` as transparent black-ink
+PNGs (`ill_*_ink.png`) and are tinted at runtime, the same way as `ill_home_temple.png`
+and `ill_session_incense.png`.
 
 ## Midjourney prompts
 
@@ -59,7 +60,9 @@ the ones that look drawn by the same hand. Once one image lands the feel, reuse 
 
 ### Gong page
 
-The gong page keeps no drawing. Empty paper, a faint 好, and the ensō are the sitting.
+Empty paper, a faint 好, and the hanging temple gong are the sitting. At rest the gong
+stands cleanly, with no ring around it. While a sitting runs, a thin circular progress
+ring hugs the disc rim.
 
 ### Read, `--ar 7:3`
 
@@ -108,5 +111,5 @@ a small round stone resting on still water, three rings spreading from it, the w
 ## From Midjourney to the app
 
 Send the images back as they come. Each is turned into the app's ink with
-`scripts/prepare_art.py` (black ink to transparency, tinted in the app), sized for its
-place in the table above, and swapped in for the stand-in.
+`scripts/prepare_art.py` (black ink to transparency, tinted in the app) and sized for
+its place in the table above.

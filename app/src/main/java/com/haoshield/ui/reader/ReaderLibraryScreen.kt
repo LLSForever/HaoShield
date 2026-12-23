@@ -71,7 +71,7 @@ fun ReaderLibraryScreen(
 
         ChapterHead(
             title = "Read",
-            motif = R.drawable.line_branch_plum,
+            motif = R.drawable.ill_branch_plum_ink,
             modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
         )
         Text(

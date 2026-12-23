@@ -85,8 +85,8 @@ import com.haoshield.ui.theme.HaoTheme
 import kotlinx.coroutines.delay
 
 /**
- * The gong page. Empty paper, a faint 好, and one brushed ensō: press it and a sitting of the
- * chosen schedule starts now, the circle drawing itself closed as the sitting runs. Opening the
+ * The gong page. Empty paper, a faint 好, and a hanging temple gong: press it and a sitting of the
+ * chosen schedule starts now, a thin ring closing around the disc as the sitting runs. Opening the
  * page while a sitting is already under way — begun here, or by the timetable — shows that same
  * live clock. Everything else waits behind the mark in the corner. A tap on empty paper rests
  * the screen, the same way protected time does; the sitting and its gongs keep going in the dark.
@@ -136,7 +136,10 @@ fun GongTimerScreen(
                 onClickLabel = ScreenRest.REST_LABEL,
             ) { resting = true },
     ) {
-        val enso = min(min(maxWidth * ENSO_WIDTH_SHARE, maxHeight * ENSO_HEIGHT_SHARE), ENSO_MAX)
+        val gongWidth = min(
+            min(maxWidth * GONG_WIDTH_SHARE, maxHeight * GONG_HEIGHT_SHARE * GONG_ASPECT),
+            GONG_MAX,
+        )
 
         // Shown once, early, then gone. The gesture only needs teaching the first time.
         var showRestHint by rememberSaveable { mutableStateOf(true) }
@@ -165,10 +168,10 @@ fun GongTimerScreen(
                 color = HaoTheme.colors.inkFaint,
             )
 
-            PlayEnso(
+            PlayGong(
                 progress = uiState.progress,
                 chosen = uiState.chosen,
-                size = enso,
+                width = gongWidth,
                 onPlay = {
                     askForNotices()
                     viewModel.onPlay()
@@ -291,42 +294,46 @@ fun GongTimerScreen(
     }
 }
 
-/** The ensō: a play button at rest, the sitting's own clock while it runs. */
+/** The temple gong: tappable at rest, the sitting's own clock while it runs. */
 @Composable
-private fun PlayEnso(
+private fun PlayGong(
     progress: GongSittingProgress?,
     chosen: GongSchedule?,
-    size: androidx.compose.ui.unit.Dp,
+    width: androidx.compose.ui.unit.Dp,
     onPlay: () -> Unit,
 ) {
     val ink = HaoTheme.colors.ink
     if (progress != null) {
         Box(
-            modifier = Modifier
-                .size(size)
-                .semantics {
-                    contentDescription = "Part ${progress.partIndex + 1} of ${progress.partCount}, " +
-                        "${GongCountdown.spokenMinutes(progress.partRemaining)} left in this part"
-                },
-            contentAlignment = Alignment.Center,
+            modifier = Modifier.semantics {
+                contentDescription = "Part ${progress.partIndex + 1} of ${progress.partCount}, " +
+                    "${GongCountdown.spokenMinutes(progress.partRemaining)} left in this part"
+            },
         ) {
-            GongEnso(
-                color = ink,
-                drawn = progress.fraction,
-                traceColor = HaoTheme.colors.stone,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Text(
-                text = GongCountdown.format(progress.partRemaining),
-                style = HaoTheme.type.clock.copy(fontSize = INNER_CLOCK, lineHeight = INNER_CLOCK * 1.2f),
-                color = ink,
-                maxLines = 1,
-                softWrap = false,
+            GongTemple(
+                width = width,
+                tint = HaoTheme.colors.inkSoft,
+                progress = progress.fraction,
+                trackColor = HaoTheme.colors.stone,
+                progressColor = ink,
+                countdown = {
+                    Text(
+                        text = GongCountdown.format(progress.partRemaining),
+                        style = HaoTheme.type.clock.copy(
+                            fontSize = INNER_CLOCK,
+                            lineHeight = INNER_CLOCK * 1.2f,
+                        ),
+                        color = ink,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                },
             )
         }
     } else {
-        // At rest it breathes, very slightly, at the app's own pace.
-        val breath = rememberInfiniteTransition(label = "enso")
+        // At rest it breathes, very slightly, at the app's own pace. No ring: the gong itself
+        // is the mark, and the whole drawing is the tap target.
+        val breath = rememberInfiniteTransition(label = "gong")
         val breathAlpha by breath.animateFloat(
             initialValue = 1f,
             targetValue = BREATH_LOW,
@@ -334,12 +341,11 @@ private fun PlayEnso(
                 animation = tween(HaoMotion.BREATH, easing = LinearEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
-            label = "enso-breath",
+            label = "gong-breath",
         )
         val label = chosen?.let { "Play ${it.name.ifBlank { "a sitting" }} now" } ?: "No schedule to play"
         Box(
             modifier = Modifier
-                .size(size)
                 .clickable(
                     enabled = chosen != null,
                     role = Role.Button,
@@ -350,18 +356,16 @@ private fun PlayEnso(
                 )
                 .semantics { contentDescription = label },
         ) {
-            GongEnso(
-                color = ink,
-                showPlay = chosen != null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (chosen != null) breathAlpha else DISABLED_ALPHA),
+            GongTemple(
+                width = width,
+                tint = HaoTheme.colors.inkSoft,
+                modifier = Modifier.alpha(if (chosen != null) breathAlpha else DISABLED_ALPHA),
             )
         }
     }
 }
 
-/** What sits under the ensō: which schedule it plays, or how the sitting stands. */
+/** What sits under the gong: which schedule it plays, or how the sitting stands. */
 @Composable
 private fun Beneath(
     running: Boolean,
@@ -592,13 +596,14 @@ private fun GongMenu(
     }
 }
 
-// The ensō is the page's one mark now that the bell has gone: large enough to sit with, still
-// quiet enough that the paper around it is the subject.
-private val ENSO_MAX = 220.dp
-/** Sized so an hour-long sitting, "1:04:59", still sits clear of the brush. */
+// The hanging gong is the page's one mark: large enough to sit with, still quiet enough that
+// the paper around it is the subject.
+private val GONG_MAX = 320.dp
+/** Sized so an hour-long sitting, "1:04:59", still sits clear of the disc rim. */
 private val INNER_CLOCK = 32.sp
-private const val ENSO_WIDTH_SHARE = 0.56f
-private const val ENSO_HEIGHT_SHARE = 0.32f
+private const val GONG_WIDTH_SHARE = 0.82f
+private const val GONG_HEIGHT_SHARE = 0.42f
+private const val GONG_ASPECT = 759f / 700f
 private const val BREATH_LOW = 0.72f
 private const val DISABLED_ALPHA = 0.35f
 private const val SCRIM_ALPHA = 0.88f
