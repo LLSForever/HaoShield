@@ -1,7 +1,11 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.haoshield.ui.reader
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,9 +14,16 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,10 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -35,6 +48,8 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.haoshield.domain.reader.ReaderLanguage
@@ -103,8 +118,9 @@ fun Modifier.readerMenuGestures(
 }
 
 /**
- * The quiet marks of the lock: a thin ring that fills under a still finger, a line that says
- * the menu has locked or opened, and a small seal ribbon at the head of the page while locked.
+ * The quiet marks of the lock: a ring that fills around a still finger, a faint padlock in the
+ * top-right while locked, and a brief line that says the menu has locked or opened. Both sit
+ * below the status bar and the camera cutout, so neither meets the selfie hole.
  */
 @Composable
 fun ReaderMenuLockOverlay(
@@ -120,13 +136,20 @@ fun ReaderMenuLockOverlay(
     val track = HaoTheme.colors.stone
     val seal = HaoTheme.colors.seal
     val inkSoft = HaoTheme.colors.inkSoft
+    val lockInk = inkSoft.copy(alpha = LOCK_MARK_ALPHA)
+    val drawnProgress by animateFloatAsState(
+        targetValue = if (holdProgress >= ReaderMenuChrome.HOLD_REVEAL) holdProgress else 0f,
+        animationSpec = tween(durationMillis = HOLD_RING_SMOOTH_MS, easing = LinearEasing),
+        label = "readerHoldRing",
+    )
+    val safeInsets = WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { canvasSize = it },
     ) {
-        if (holdProgress >= ReaderMenuChrome.HOLD_REVEAL && holdPosition != null) {
+        if (drawnProgress > 0f && holdPosition != null) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val maxX = (canvasSize.width - ringRadius).coerceAtLeast(ringRadius)
                 val maxY = (canvasSize.height - ringRadius).coerceAtLeast(ringRadius)
@@ -143,7 +166,7 @@ fun ReaderMenuLockOverlay(
                 drawArc(
                     color = seal,
                     startAngle = -90f,
-                    sweepAngle = 360f * holdProgress.coerceIn(0f, 1f),
+                    sweepAngle = 360f * drawnProgress.coerceIn(0f, 1f),
                     useCenter = false,
                     topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
                     size = Size(ringRadius * 2f, ringRadius * 2f),
@@ -152,40 +175,60 @@ fun ReaderMenuLockOverlay(
             }
         }
 
-        if (locked) {
-            Canvas(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = HaoTheme.spacing.sm)
-                    .size(width = LOCK_MARK_WIDTH, height = LOCK_MARK_HEIGHT),
-            ) {
-                val ribbon = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width, size.height)
-                    lineTo(size.width / 2f, size.height - LOCK_MARK_NOTCH.toPx())
-                    lineTo(0f, size.height)
-                    close()
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(safeInsets)
+                .padding(top = HaoTheme.spacing.sm, end = HaoTheme.spacing.md),
+            horizontalAlignment = Alignment.End,
+        ) {
+            if (locked) {
+                Canvas(
+                    modifier = Modifier
+                        .size(width = LOCK_MARK_WIDTH, height = LOCK_MARK_HEIGHT)
+                        .semantics { contentDescription = "Menu locked" },
+                ) {
+                    drawPadlock(lockInk)
                 }
-                drawPath(ribbon, seal)
+            }
+            AnimatedVisibility(
+                visible = cue != null,
+                enter = fadeIn(tween(HaoMotion.QUICK)),
+                exit = fadeOut(tween(HaoMotion.QUICK)),
+            ) {
+                Text(
+                    text = cue.orEmpty(),
+                    style = HaoTheme.type.caption,
+                    color = inkSoft,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+                )
             }
         }
-
-        AnimatedVisibility(
-            visible = cue != null,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = HaoTheme.spacing.xl),
-            enter = fadeIn(tween(HaoMotion.QUICK)),
-            exit = fadeOut(tween(HaoMotion.QUICK)),
-        ) {
-            Text(
-                text = cue.orEmpty(),
-                style = HaoTheme.type.caption,
-                color = inkSoft,
-            )
-        }
     }
+}
+
+/** A small line padlock: shackle above, body below, drawn in the page's quiet ink. */
+private fun DrawScope.drawPadlock(color: Color) {
+    val stroke = LOCK_MARK_STROKE.toPx()
+    val bodyTop = size.height * 0.42f
+    val bodyHeight = size.height - bodyTop
+    val inset = stroke
+    drawArc(
+        color = color,
+        startAngle = 180f,
+        sweepAngle = -180f,
+        useCenter = false,
+        topLeft = Offset(size.width * 0.22f, stroke),
+        size = Size(size.width * 0.56f, bodyTop * 1.15f),
+        style = Stroke(width = stroke, cap = StrokeCap.Round),
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(inset, bodyTop),
+        size = Size(size.width - inset * 2f, bodyHeight - inset),
+        cornerRadius = CornerRadius(stroke * 1.4f, stroke * 1.4f),
+        style = Stroke(width = stroke),
+    )
 }
 
 fun readerMenuLockCue(locked: Boolean, language: ReaderLanguage): String = when (language) {
@@ -222,9 +265,12 @@ fun ReaderMenuLockCueEffect(cue: String?, onClear: () -> Unit) {
     }
 }
 
-private val HOLD_RING_RADIUS = 16.dp
-private val HOLD_RING_STROKE = 1.5.dp
-private val LOCK_MARK_WIDTH = 6.dp
-private val LOCK_MARK_HEIGHT = 11.dp
-private val LOCK_MARK_NOTCH = 3.dp
+/** Wide enough that the sweep sits around a fingertip, not under it. */
+private val HOLD_RING_RADIUS = 40.dp
+private val HOLD_RING_STROKE = 2.dp
+private const val HOLD_RING_SMOOTH_MS = 80
+private val LOCK_MARK_WIDTH = 11.dp
+private val LOCK_MARK_HEIGHT = 13.dp
+private val LOCK_MARK_STROKE = 1.15.dp
+private const val LOCK_MARK_ALPHA = 0.38f
 private const val CUE_MS = 1_600L
