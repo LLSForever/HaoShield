@@ -35,8 +35,8 @@ page.
 |---|---|---|---|
 | Home | tree line and temple (kept) | foot of the screen, full width | as it is |
 | Gong | hanging temple gong | centre of the page; idle with no ring, running with a thin progress ring around the disc | 759×700 |
-| Read | a plum branch in blossom | leans in from the top-right corner beside the title | 1280×611 |
-| Practise | a pine bough | leans in from the top-right corner beside the title | 1280×585 |
+| Read | a plum branch in blossom | sweeps across the head from the top-right, above the title | 1280×186 |
+| Practise | a pine bough | sweeps across the head from the top-right, above the title | 1280×186 |
 | Intro cards | one motif per card | a band across the head of the card, running off both sides | 1280 wide |
 | Blocking overlay | temple bell at rest | centred at its natural aspect | 720×557 |
 
