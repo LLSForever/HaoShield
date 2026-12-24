@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalLayoutApi::class)
-
 package com.haoshield.ui.reader
 
 import android.os.SystemClock
@@ -14,16 +12,10 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,8 +111,9 @@ fun Modifier.readerMenuGestures(
 
 /**
  * The quiet marks of the lock: a ring that fills around a still finger, a faint padlock in the
- * top-right while locked, and a brief line that says the menu has locked or opened. Both sit
- * below the status bar and the camera cutout, so neither meets the selfie hole.
+ * top-right while locked, and a brief line beside it that says the menu has locked or opened.
+ * The Reader hides the status bar, and the camera sits in the centre, so these marks can live
+ * in the top-right corner band.
  */
 @Composable
 fun ReaderMenuLockOverlay(
@@ -142,7 +135,6 @@ fun ReaderMenuLockOverlay(
         animationSpec = tween(durationMillis = HOLD_RING_SMOOTH_MS, easing = LinearEasing),
         label = "readerHoldRing",
     )
-    val safeInsets = WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility)
 
     Box(
         modifier = modifier
@@ -175,22 +167,12 @@ fun ReaderMenuLockOverlay(
             }
         }
 
-        Column(
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .windowInsetsPadding(safeInsets)
-                .padding(top = HaoTheme.spacing.sm, end = HaoTheme.spacing.md),
-            horizontalAlignment = Alignment.End,
+                .padding(top = LOCK_CORNER_TOP, end = LOCK_CORNER_END),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (locked) {
-                Canvas(
-                    modifier = Modifier
-                        .size(width = LOCK_MARK_WIDTH, height = LOCK_MARK_HEIGHT)
-                        .semantics { contentDescription = "Menu locked" },
-                ) {
-                    drawPadlock(lockInk)
-                }
-            }
             AnimatedVisibility(
                 visible = cue != null,
                 enter = fadeIn(tween(HaoMotion.QUICK)),
@@ -200,33 +182,48 @@ fun ReaderMenuLockOverlay(
                     text = cue.orEmpty(),
                     style = HaoTheme.type.caption,
                     color = inkSoft,
-                    modifier = Modifier.padding(top = HaoTheme.spacing.xs),
+                    modifier = Modifier.padding(end = HaoTheme.spacing.sm),
                 )
+            }
+            if (locked) {
+                Canvas(
+                    modifier = Modifier
+                        .size(width = LOCK_MARK_WIDTH, height = LOCK_MARK_HEIGHT)
+                        .semantics { contentDescription = "Menu locked" },
+                ) {
+                    drawPadlock(lockInk)
+                }
             }
         }
     }
 }
 
-/** A small line padlock: shackle above, body below, drawn in the page's quiet ink. */
+/**
+ * A small line padlock: shackle above, body below, drawn in the page's quiet ink.
+ * Every stroke is inset by half its width so the shackle crown and the body stay inside the canvas.
+ */
 private fun DrawScope.drawPadlock(color: Color) {
     val stroke = LOCK_MARK_STROKE.toPx()
-    val bodyTop = size.height * 0.42f
-    val bodyHeight = size.height - bodyTop
-    val inset = stroke
+    val inset = stroke / 2f + 1f
+    val bodyTop = size.height * 0.46f
+    val shackleWidth = size.width * 0.50f
+    val shackleLeft = (size.width - shackleWidth) / 2f
+    // The drawn half is the crown: its ends sit on the body's top edge.
+    val shackleHeight = ((bodyTop - inset) * 2f).coerceAtLeast(stroke * 2f)
     drawArc(
         color = color,
         startAngle = 180f,
         sweepAngle = -180f,
         useCenter = false,
-        topLeft = Offset(size.width * 0.22f, stroke),
-        size = Size(size.width * 0.56f, bodyTop * 1.15f),
+        topLeft = Offset(shackleLeft, inset),
+        size = Size(shackleWidth, shackleHeight),
         style = Stroke(width = stroke, cap = StrokeCap.Round),
     )
     drawRoundRect(
         color = color,
         topLeft = Offset(inset, bodyTop),
-        size = Size(size.width - inset * 2f, bodyHeight - inset),
-        cornerRadius = CornerRadius(stroke * 1.4f, stroke * 1.4f),
+        size = Size(size.width - inset * 2f, size.height - bodyTop - inset),
+        cornerRadius = CornerRadius(stroke * 1.6f, stroke * 1.6f),
         style = Stroke(width = stroke),
     )
 }
@@ -269,8 +266,10 @@ fun ReaderMenuLockCueEffect(cue: String?, onClear: () -> Unit) {
 private val HOLD_RING_RADIUS = 40.dp
 private val HOLD_RING_STROKE = 2.dp
 private const val HOLD_RING_SMOOTH_MS = 80
-private val LOCK_MARK_WIDTH = 11.dp
-private val LOCK_MARK_HEIGHT = 13.dp
-private val LOCK_MARK_STROKE = 1.15.dp
+private val LOCK_MARK_WIDTH = 14.dp
+private val LOCK_MARK_HEIGHT = 16.dp
+private val LOCK_MARK_STROKE = 1.2.dp
+private val LOCK_CORNER_TOP = 12.dp
+private val LOCK_CORNER_END = 18.dp
 private const val LOCK_MARK_ALPHA = 0.38f
 private const val CUE_MS = 1_600L
