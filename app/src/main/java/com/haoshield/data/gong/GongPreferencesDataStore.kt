@@ -15,6 +15,9 @@ import com.haoshield.domain.gong.GongScheduleStore
 import com.haoshield.domain.gong.GongSchedules
 import com.haoshield.domain.gong.GongStrikeMode
 import com.haoshield.domain.gong.GongStrikeModeStore
+import com.haoshield.domain.gong.GongVibrationStrength
+import com.haoshield.domain.gong.GongVibrationStrengthStore
+import com.haoshield.domain.gong.GongWatchAlertsStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import java.time.Instant
@@ -37,7 +40,7 @@ private val Context.gongDataStore: DataStore<Preferences> by preferencesDataStor
 @Singleton
 class GongPreferencesDataStore @Inject constructor(
     @ApplicationContext context: Context,
-) : GongScheduleStore, GongStrikeModeStore {
+) : GongScheduleStore, GongStrikeModeStore, GongVibrationStrengthStore, GongWatchAlertsStore {
 
     private val dataStore = context.gongDataStore
 
@@ -135,6 +138,24 @@ class GongPreferencesDataStore @Inject constructor(
         dataStore.edit { prefs -> prefs[STRIKE_MODE] = mode.name }
     }
 
+    override fun observeVibrationStrength(): Flow<GongVibrationStrength> =
+        dataStore.data.map { GongVibrationStrength.fromStored(it[VIBRATION_STRENGTH]) }.distinctUntilChanged()
+
+    override suspend fun vibrationStrength(): GongVibrationStrength = observeVibrationStrength().first()
+
+    override suspend fun setVibrationStrength(strength: GongVibrationStrength) {
+        dataStore.edit { prefs -> prefs[VIBRATION_STRENGTH] = strength.name }
+    }
+
+    override fun observeWatchAlerts(): Flow<Boolean> =
+        dataStore.data.map { it[WATCH_ALERTS] == true }.distinctUntilChanged()
+
+    override suspend fun watchAlerts(): Boolean = observeWatchAlerts().first()
+
+    override suspend fun setWatchAlerts(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[WATCH_ALERTS] = enabled }
+    }
+
     /** "startMillis@scheduleId"; anything unreadable reads as no sitting. */
     private fun decodeExtra(raw: String?): GongExtraSitting? {
         val millis = raw?.substringBefore('@', "")?.toLongOrNull() ?: return null
@@ -148,5 +169,7 @@ class GongPreferencesDataStore @Inject constructor(
         val SEEDED = booleanPreferencesKey("presets_seeded")
         val SILENCED = stringSetPreferencesKey("silenced_sittings")
         val STRIKE_MODE = stringPreferencesKey("strike_mode")
+        val VIBRATION_STRENGTH = stringPreferencesKey("vibration_strength")
+        val WATCH_ALERTS = booleanPreferencesKey("watch_alerts")
     }
 }

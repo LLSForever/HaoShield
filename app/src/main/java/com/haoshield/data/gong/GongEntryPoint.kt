@@ -3,6 +3,8 @@ package com.haoshield.data.gong
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.gong.GongScheduleStore
 import com.haoshield.domain.gong.GongStrikeModeStore
+import com.haoshield.domain.gong.GongVibrationStrengthStore
+import com.haoshield.domain.gong.GongWatchAlertsStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -23,6 +25,10 @@ interface GongEntryPoint {
     fun player(): GongSoundPlayer
 
     fun strikeModeStore(): GongStrikeModeStore
+
+    fun vibrationStrengthStore(): GongVibrationStrengthStore
+
+    fun watchAlertsStore(): GongWatchAlertsStore
 
     fun vibrator(): GongStrikeVibrator
 

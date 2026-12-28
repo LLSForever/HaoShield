@@ -7,6 +7,7 @@ import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRingKind
 import com.haoshield.domain.gong.GongSound
 import com.haoshield.domain.gong.GongStrikePlan
+import com.haoshield.domain.gong.GongVibrationStrength
 import dagger.hilt.android.EntryPointAccessors
 import java.time.Duration
 import java.time.Instant
@@ -76,20 +77,25 @@ class GongAlarmReceiver : BroadcastReceiver() {
             deps.player().shouldSound(s.ringWhenSilent)
         }
         val mode = deps.strikeModeStore().strikeMode()
+        val strength = deps.vibrationStrengthStore().vibrationStrength()
+        val watch = deps.watchAlertsStore().watchAlerts()
         val plan = GongStrikePlan.of(mode, audible)
         // The reminder before a sitting is softer than the sitting, and in its own sound.
         val reminder = ring.kind == GongRingKind.PRE_ALERT
         val volume = schedule.volume * if (reminder) PRE_ALERT_SCALE else 1f
         val sound = if (reminder) schedule.preAlertSound else schedule.sound
 
-        val started = GongPlayerService.start(context, notice, sound, volume, audible, mode)
+        val started = GongPlayerService.start(
+            context, notice, sound, volume, audible, mode, strength, watch,
+        )
         if (started) return
 
         // Android refused the service (an inexact alarm can't start one from the background).
         // Post the notice and strike from here: the receiver is given enough time.
         GongNotifications.post(context, notice)
-        playFallback(deps, plan, sound, volume)
-        if (notice.dismissAfterSound) GongNotifications.cancel(context)
+        GongNotifications.postStrike(context, notice, watch)
+        playFallback(deps, plan, sound, volume, strength)
+        if (notice.dismissAfterSound) GongNotifications.cancel(context, strike = false)
     }
 
     private suspend fun silence(context: Context, deps: GongEntryPoint, sittingKey: String?) {
@@ -115,6 +121,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
         plan: GongStrikePlan,
         sound: GongSound,
         volume: Float,
+        strength: GongVibrationStrength,
     ) {
         if (plan.idle) return
         val soundLeft = AtomicBoolean(plan.playSound)
@@ -132,7 +139,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
                     }
                 }
                 if (plan.vibrate) {
-                    deps.vibrator().pulse {
+                    deps.vibrator().pulse(sound, strength) {
                         vibrateLeft.set(false)
                         finished()
                     }
@@ -151,7 +158,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
         private val LATE_LIMIT: Duration = Duration.ofMinutes(2)
         private const val PRE_ALERT_SCALE = 0.55f
         private const val FALLBACK_SOUND_MILLIS = 9_000L
-        private const val FALLBACK_VIBRATE_MILLIS = 1_000L
+        private val FALLBACK_VIBRATE_MILLIS = GongStrikeVibrator.MAX_DURATION_MILLIS + 500L
     }
 }
 

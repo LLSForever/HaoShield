@@ -39,9 +39,19 @@ the phone is silent* off, it keeps quiet on silent or Do Not Disturb and only th
 The notice names the part under way and offers *Silence this sitting*.
 
 The Gong page's menu chooses how a strike is felt: **Sound** (the default), **Sound & vibrate**,
-or **Vibrate only**. A pulse is a short double beat marked as an alarm, so it still reaches the
-hand when the phone is silent. Vibrate only skips the audio and lets the player go as soon as the
-pulse is done. The choice covers both the timetable and a sitting started by hand.
+or **Vibrate only**. A pulse follows that sound's own envelope — a crisp strike, then a decaying
+tail — and is marked as an alarm, so it still reaches the hand when the phone is silent. When
+vibration is on, the menu also chooses **Gentle**, **Medium** (the default) or **Strong**, and
+plays a short preview of the pulse as the choice is made. Vibrate only skips the audio and lets
+the player stay until that pulse has finished. The choice covers both the timetable and a sitting
+started by hand.
+
+**Watch & Fitbit alerts** is a separate switch, off until chosen. When it is on, each strike also
+posts a brief notification on its own *Gong strikes* channel, naming the schedule and the part
+(for example *Sending righteous thoughts · Part 1 of 3*). The channel itself is silent, so it
+never adds a chime over the gong. The sitting's own notice stays separate, so a watch can treat
+each strike as a new event. Watches only mirror an app once Hǎo Shield is enabled in the watch's
+own app.
 
 ## The sounds
 

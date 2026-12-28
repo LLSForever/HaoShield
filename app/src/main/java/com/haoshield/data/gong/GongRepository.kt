@@ -8,9 +8,13 @@ import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongScheduleStore
 import com.haoshield.domain.gong.GongSchedules
 import com.haoshield.domain.gong.GongSitting
+import com.haoshield.domain.gong.GongSound
 import com.haoshield.domain.gong.GongStrikeMode
 import com.haoshield.domain.gong.GongStrikeModeStore
 import com.haoshield.domain.gong.GongStrikePlan
+import com.haoshield.domain.gong.GongVibrationStrength
+import com.haoshield.domain.gong.GongVibrationStrengthStore
+import com.haoshield.domain.gong.GongWatchAlertsStore
 import com.haoshield.domain.gong.GongTime
 import com.haoshield.domain.gong.GongTimeBasis
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,6 +32,8 @@ class GongRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: GongScheduleStore,
     private val strikeModes: GongStrikeModeStore,
+    private val vibrationStrengths: GongVibrationStrengthStore,
+    private val watchAlerts: GongWatchAlertsStore,
     private val scheduler: GongAlarmScheduler,
     private val player: GongSoundPlayer,
     private val vibrator: GongStrikeVibrator,
@@ -43,6 +49,25 @@ class GongRepository @Inject constructor(
 
     suspend fun setStrikeMode(mode: GongStrikeMode) {
         strikeModes.setStrikeMode(mode)
+    }
+
+    fun observeVibrationStrength(): Flow<GongVibrationStrength> =
+        vibrationStrengths.observeVibrationStrength()
+
+    suspend fun setVibrationStrength(strength: GongVibrationStrength) {
+        vibrationStrengths.setVibrationStrength(strength)
+    }
+
+    fun observeWatchAlerts(): Flow<Boolean> = watchAlerts.observeWatchAlerts()
+
+    suspend fun setWatchAlerts(enabled: Boolean) {
+        watchAlerts.setWatchAlerts(enabled)
+    }
+
+    /** A short pulse of the chosen strength, so the hand can tell Gentle from Strong. */
+    suspend fun previewVibration(strength: GongVibrationStrength) {
+        vibrator.cancel()
+        vibrator.pulse(sound = GongSound.TEMPLE, strength = strength)
     }
 
     suspend fun seedPresets() {
@@ -119,6 +144,8 @@ class GongRepository @Inject constructor(
         val notice = GongNotice.of(context, ring, shape)
         // Pressed by hand, so sound is allowed whether or not the phone is on silent.
         val mode = strikeModes.strikeMode()
+        val strength = vibrationStrengths.vibrationStrength()
+        val watch = watchAlerts.watchAlerts()
         val plan = GongStrikePlan.of(mode, audible = true)
         val started = GongPlayerService.start(
             context,
@@ -127,11 +154,14 @@ class GongRepository @Inject constructor(
             schedule.volume,
             audible = true,
             mode = mode,
+            strength = strength,
+            watchAlerts = watch,
         )
         if (!started) {
             GongNotifications.post(context, notice)
+            GongNotifications.postStrike(context, notice, watch)
             if (plan.playSound) player.strike(schedule.sound, schedule.volume) {}
-            if (plan.vibrate) vibrator.pulse()
+            if (plan.vibrate) vibrator.pulse(schedule.sound, strength)
         }
     }
 
