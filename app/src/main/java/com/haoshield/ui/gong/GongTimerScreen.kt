@@ -75,6 +75,7 @@ import com.haoshield.domain.gong.GongCountdown
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongSittingProgress
 import com.haoshield.domain.gong.GongStrikeMode
+import com.haoshield.domain.gong.GongVibrationStrength
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.components.HaoSectionLabel
 import com.haoshield.ui.rest.RestHint
@@ -246,11 +247,18 @@ fun GongTimerScreen(
                 schedules = uiState.schedules,
                 ringsOnTime = uiState.ringsOnTime,
                 strikeMode = uiState.strikeMode,
+                vibrationStrength = uiState.vibrationStrength,
+                watchAlerts = uiState.watchAlerts,
                 onToggle = { schedule, on ->
                     if (on) askForNotices()
                     viewModel.onToggle(schedule, on)
                 },
                 onStrikeMode = viewModel::onStrikeMode,
+                onVibrationStrength = viewModel::onVibrationStrength,
+                onWatchAlerts = { on ->
+                    if (on) askForNotices()
+                    viewModel.onWatchAlerts(on)
+                },
                 onOpenSchedule = onOpenSchedule,
                 onOpenSchedules = onOpenSchedules,
                 onAllowExact = {
@@ -511,8 +519,12 @@ private fun GongMenu(
     schedules: List<GongSchedule>,
     ringsOnTime: Boolean,
     strikeMode: GongStrikeMode,
+    vibrationStrength: GongVibrationStrength,
+    watchAlerts: Boolean,
     onToggle: (GongSchedule, Boolean) -> Unit,
     onStrikeMode: (GongStrikeMode) -> Unit,
+    onVibrationStrength: (GongVibrationStrength) -> Unit,
+    onWatchAlerts: (Boolean) -> Unit,
     onOpenSchedule: (String) -> Unit,
     onOpenSchedules: () -> Unit,
     onAllowExact: () -> Unit,
@@ -558,6 +570,29 @@ private fun GongMenu(
                 onClick = { onStrikeMode(mode) },
             )
         }
+        if (strikeMode.shouldVibrate) {
+            Text(
+                text = "Vibration strength",
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+                modifier = Modifier.padding(top = HaoTheme.spacing.sm, bottom = HaoTheme.spacing.xs),
+            )
+            GongVibrationStrength.entries.forEach { strength ->
+                GongChoiceRow(
+                    title = strength.displayName,
+                    description = strength.description,
+                    selected = vibrationStrength == strength,
+                    onClick = { onVibrationStrength(strength) },
+                )
+            }
+        }
+        GongToggleRow(
+            title = "Watch & Fitbit alerts",
+            description = "Send a brief notification on each strike so your watch buzzes; " +
+                "enable Hǎo Shield in your watch app.",
+            checked = watchAlerts,
+            onCheckedChange = onWatchAlerts,
+        )
 
         HaoSectionLabel("TIMETABLE", topDivider = true)
         schedules.forEach { schedule ->

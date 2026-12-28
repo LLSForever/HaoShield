@@ -14,6 +14,7 @@ import com.haoshield.domain.gong.GongRing
 import com.haoshield.domain.gong.GongSchedule
 import com.haoshield.domain.gong.GongSittingProgress
 import com.haoshield.domain.gong.GongStrikeMode
+import com.haoshield.domain.gong.GongVibrationStrength
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -38,6 +39,8 @@ data class GongTimerUiState(
     val nextRing: GongRing? = null,
     val ringsOnTime: Boolean = true,
     val strikeMode: GongStrikeMode = GongStrikeMode.DEFAULT,
+    val vibrationStrength: GongVibrationStrength = GongVibrationStrength.DEFAULT,
+    val watchAlerts: Boolean = false,
 ) {
     val running: Boolean get() = progress != null
 }
@@ -112,6 +115,10 @@ class GongTimerViewModel @Inject constructor(
         )
     }.combine(repository.observeStrikeMode()) { state, mode ->
         state.copy(strikeMode = mode)
+    }.combine(repository.observeVibrationStrength()) { state, strength ->
+        state.copy(vibrationStrength = strength)
+    }.combine(repository.observeWatchAlerts()) { state, watch ->
+        state.copy(watchAlerts = watch)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GongTimerUiState())
 
     fun refreshPermission() {
@@ -147,6 +154,17 @@ class GongTimerViewModel @Inject constructor(
 
     fun onStrikeMode(mode: GongStrikeMode) {
         viewModelScope.launch { repository.setStrikeMode(mode) }
+    }
+
+    fun onVibrationStrength(strength: GongVibrationStrength) {
+        viewModelScope.launch {
+            repository.setVibrationStrength(strength)
+            repository.previewVibration(strength)
+        }
+    }
+
+    fun onWatchAlerts(enabled: Boolean) {
+        viewModelScope.launch { repository.setWatchAlerts(enabled) }
     }
 
     private data class GongTimerSnapshot(

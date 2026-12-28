@@ -6,6 +6,7 @@ import com.haoshield.R
 import com.haoshield.domain.gong.GongRing
 import com.haoshield.domain.gong.GongRingKind
 import com.haoshield.domain.gong.GongSchedule
+import com.haoshield.domain.gong.GongWatchStrikes
 
 /**
  * What the gong's notification says for one ring: which part of the sitting has begun, and until
@@ -25,6 +26,8 @@ data class GongNotice(
     val dismissAfterSound: Boolean,
     val sittingKey: String,
     val sittingStartMillis: Long,
+    /** Short line a paired watch shows for this strike, such as "Part 1 of 3". */
+    val watchLine: String = line,
 ) {
     fun writeTo(intent: Intent): Intent = intent
         .putExtra(EXTRA_TITLE, title)
@@ -36,6 +39,7 @@ data class GongNotice(
         .putExtra(EXTRA_DISMISS, dismissAfterSound)
         .putExtra(EXTRA_KEY, sittingKey)
         .putExtra(EXTRA_START, sittingStartMillis)
+        .putExtra(EXTRA_WATCH_LINE, watchLine)
 
     companion object {
         private const val EXTRA_TITLE = "gong.title"
@@ -47,6 +51,7 @@ data class GongNotice(
         private const val EXTRA_DISMISS = "gong.dismiss"
         private const val EXTRA_KEY = "gong.key"
         private const val EXTRA_START = "gong.start"
+        private const val EXTRA_WATCH_LINE = "gong.watch"
 
         /** A minute's grace after a sitting ends before its notification goes. */
         private const val LINGER_MILLIS = 60_000L
@@ -63,6 +68,8 @@ data class GongNotice(
                 dismissAfterSound = intent.getBooleanExtra(EXTRA_DISMISS, true),
                 sittingKey = key,
                 sittingStartMillis = intent.getLongExtra(EXTRA_START, 0L),
+                watchLine = intent.getStringExtra(EXTRA_WATCH_LINE)
+                    ?: intent.getStringExtra(EXTRA_LINE).orEmpty(),
             )
         }
 
@@ -84,7 +91,8 @@ data class GongNotice(
                 sittingStartMillis = start.toEpochMilli(),
             )
 
-            return when (ring.kind) {
+            var partLabel = ""
+            val notice = when (ring.kind) {
                 GongRingKind.PRE_ALERT -> base.copy(
                     line = context.getString(R.string.gong_notification_begins_at, time(start)),
                     countdownToMillis = start.toEpochMilli(),
@@ -99,40 +107,51 @@ data class GongNotice(
                 GongRingKind.START, GongRingKind.SEGMENT -> {
                     if (segments.isEmpty()) {
                         // A lone strike: the notice is just the time it marks.
-                        return base.copy(line = time(start))
-                    }
-                    val index = ring.segmentIndex.coerceIn(0, segments.lastIndex)
-                    val moreToCome = (schedule.gongBetweenSegments && index < segments.lastIndex) ||
-                        schedule.gongAtEnd
-                    val segmentEnd = start.plusSeconds(
-                        segments.take(index + 1).sumOf { it.minutes } * 60L,
-                    )
-                    val showParts = segments.size > 1 && schedule.gongBetweenSegments
-                    if (showParts) {
-                        val part = segments[index].label.ifBlank {
-                            context.getString(R.string.gong_notification_part, index + 1, segments.size)
-                        }
-                        base.copy(
-                            line = context.getString(
-                                R.string.gong_notification_part_until,
-                                part,
-                                time(segmentEnd),
-                            ),
-                            subText = context.getString(R.string.gong_notification_ends, time(end)),
-                            countdownToMillis = segmentEnd.toEpochMilli(),
-                            silenceable = moreToCome,
-                            dismissAfterSound = false,
-                        )
+                        base.copy(line = time(start))
                     } else {
-                        base.copy(
-                            line = context.getString(R.string.gong_notification_until, time(end)),
-                            countdownToMillis = end.toEpochMilli(),
-                            silenceable = moreToCome,
-                            dismissAfterSound = false,
+                        val index = ring.segmentIndex.coerceIn(0, segments.lastIndex)
+                        val moreToCome = (schedule.gongBetweenSegments && index < segments.lastIndex) ||
+                            schedule.gongAtEnd
+                        val segmentEnd = start.plusSeconds(
+                            segments.take(index + 1).sumOf { it.minutes } * 60L,
                         )
+                        val showParts = segments.size > 1 && schedule.gongBetweenSegments
+                        if (showParts) {
+                            val part = segments[index].label.ifBlank {
+                                context.getString(R.string.gong_notification_part, index + 1, segments.size)
+                            }
+                            partLabel = segments[index].label
+                            base.copy(
+                                line = context.getString(
+                                    R.string.gong_notification_part_until,
+                                    part,
+                                    time(segmentEnd),
+                                ),
+                                subText = context.getString(R.string.gong_notification_ends, time(end)),
+                                countdownToMillis = segmentEnd.toEpochMilli(),
+                                silenceable = moreToCome,
+                                dismissAfterSound = false,
+                            )
+                        } else {
+                            base.copy(
+                                line = context.getString(R.string.gong_notification_until, time(end)),
+                                countdownToMillis = end.toEpochMilli(),
+                                silenceable = moreToCome,
+                                dismissAfterSound = false,
+                            )
+                        }
                     }
                 }
             }
+            val watch = GongWatchStrikes.notice(
+                scheduleName = notice.title,
+                kind = ring.kind,
+                segmentIndex = ring.segmentIndex.coerceAtLeast(0),
+                segmentCount = segments.size,
+                partLabel = partLabel,
+                fallbackLine = notice.line,
+            )
+            return notice.copy(watchLine = watch.line)
         }
     }
 }

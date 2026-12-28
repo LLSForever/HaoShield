@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.haoshield.domain.gong.GongSound
 import com.haoshield.domain.gong.GongStrikeMode
 import com.haoshield.domain.gong.GongStrikePlan
+import com.haoshield.domain.gong.GongVibrationStrength
 import dagger.hilt.android.EntryPointAccessors
 
 /**
@@ -20,9 +21,9 @@ import dagger.hilt.android.EntryPointAccessors
  *
  * Woken by the alarm, it shows the sitting's notice, strikes the gong — sound, pulse, or both —
  * and goes away again once that has finished. A sounding gong takes a dozen seconds to fade; a
- * pulse alone is over in a moment. Being a foreground service for that time is what keeps Android
- * from cutting the strike off when the phone is asleep. The notice stays behind after it goes,
- * until the sitting is over.
+ * pulse alone follows that same envelope for a couple of seconds. Being a foreground service for
+ * that time is what keeps Android from cutting the strike off when the phone is asleep. The notice
+ * stays behind after it goes, until the sitting is over.
  */
 class GongPlayerService : Service() {
 
@@ -68,9 +69,12 @@ class GongPlayerService : Service() {
 
         val audible = intent.getBooleanExtra(EXTRA_AUDIBLE, true)
         val mode = GongStrikeMode.fromStored(intent.getStringExtra(EXTRA_MODE))
+        val strength = GongVibrationStrength.fromStored(intent.getStringExtra(EXTRA_STRENGTH))
+        val watchAlerts = intent.getBooleanExtra(EXTRA_WATCH_ALERTS, false)
         val plan = GongStrikePlan.of(mode, audible)
         val sound = GongSound.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SOUND) }
         val playSound = plan.playSound && sound != null
+        GongNotifications.postStrike(this, notice, watchAlerts)
         if (!playSound && !plan.vibrate) {
             finishIfQuiet()
             return START_NOT_STICKY
@@ -84,12 +88,12 @@ class GongPlayerService : Service() {
         }
         if (plan.vibrate) {
             strikesInProgress++
-            vibrator.pulse {
+            vibrator.pulse(sound ?: GongSound.TEMPLE, strength) {
                 handler.post { strikeFinished() }
             }
         }
-        // However the strike ends, the service does not outlive it by much. A pulse alone is
-        // over well before a sounding gong's fade.
+        // However the strike ends, the service does not outlive it by much. A pulse alone now
+        // follows the gong's own fade, so it is given time to finish rather than cut short.
         val lifetime = if (playSound) MAX_LIFETIME_MILLIS else VIBRATE_LIFETIME_MILLIS
         handler.postDelayed(::forceFinish, lifetime)
         return START_NOT_STICKY
@@ -133,8 +137,10 @@ class GongPlayerService : Service() {
         private const val EXTRA_VOLUME = "gong.volume"
         private const val EXTRA_AUDIBLE = "gong.audible"
         private const val EXTRA_MODE = "gong.mode"
+        private const val EXTRA_STRENGTH = "gong.strength"
+        private const val EXTRA_WATCH_ALERTS = "gong.watch_alerts"
         private const val MAX_LIFETIME_MILLIS = 45_000L
-        private const val VIBRATE_LIFETIME_MILLIS = 2_000L
+        private val VIBRATE_LIFETIME_MILLIS = GongStrikeVibrator.MAX_DURATION_MILLIS + 500L
 
         /**
          * Starts a strike. False when Android refuses to start the service from the background —
@@ -147,12 +153,16 @@ class GongPlayerService : Service() {
             volume: Float,
             audible: Boolean,
             mode: GongStrikeMode = GongStrikeMode.DEFAULT,
+            strength: GongVibrationStrength = GongVibrationStrength.DEFAULT,
+            watchAlerts: Boolean = false,
         ): Boolean {
             val intent = notice.writeTo(Intent(context, GongPlayerService::class.java))
                 .putExtra(EXTRA_SOUND, sound.name)
                 .putExtra(EXTRA_VOLUME, volume)
                 .putExtra(EXTRA_AUDIBLE, audible)
                 .putExtra(EXTRA_MODE, mode.name)
+                .putExtra(EXTRA_STRENGTH, strength.name)
+                .putExtra(EXTRA_WATCH_ALERTS, watchAlerts)
             return runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
         }
 

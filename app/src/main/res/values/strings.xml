@@ -25,6 +25,8 @@
 
     <string name="gong_channel_name">Gong</string>
     <string name="gong_channel_description">What part of a gong sitting is under way. Silent itself: the gong is the sound.</string>
+    <string name="gong_strike_channel_name">Gong strikes</string>
+    <string name="gong_strike_channel_description">A brief alert on each gong so a paired watch can buzz. Silent itself: the gong is the sound.</string>
     <string name="gong_notification_default_title">Gong</string>
     <string name="gong_notification_begins_at">Begins at %1$s</string>
     <string name="gong_notification_part">Part %1$d of %2$d</string>
