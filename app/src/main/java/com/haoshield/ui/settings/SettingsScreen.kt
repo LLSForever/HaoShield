@@ -54,6 +54,8 @@ import com.haoshield.ui.onboarding.WayInRows
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
+import com.haoshield.ui.devnotes.DevNotesSettingsLink
+import com.haoshield.ui.devnotes.DevNotesVersionLine
 import com.haoshield.ui.update.UpdatesSettingsSection
 
 @Composable
@@ -66,6 +68,7 @@ fun SettingsScreen(
     onNavigateToBlockedApps: () -> Unit,
     onNavigateToWebsites: () -> Unit,
     onLeaveWithoutShield: () -> Unit,
+    onNavigateToDevNotes: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -308,6 +311,9 @@ fun SettingsScreen(
             LinkRow(title = "What Falun Dafa is", onClick = onNavigateToWhatItIs)
         }
         LinkRow(title = "Replay introduction", onClick = onNavigateToIntro)
+
+        DevNotesSettingsLink(onOpen = onNavigateToDevNotes)
+        DevNotesVersionLine()
 
         // The way out, drawn rather than written. It stands at the very foot of the page, unnamed
         // and unexplained; while a Shield session is running it opens, and otherwise it is simply

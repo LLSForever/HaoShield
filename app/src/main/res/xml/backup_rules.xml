@@ -7,6 +7,8 @@
   which can point at recordings that only exist on this phone. The Do Not Disturb bookkeeping
   names a rule that exists only on this phone. The website rules, the day's time on those sites
   and any passes stay here too, and so does what the updater knows of this copy's build.
+  Dev notes, including the webhook address and key, live in the no-backup folder and never
+  leave this phone through backup or transfer.
 -->
 <data-extraction-rules>
     <cloud-backup>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -29,6 +31,7 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.haoshield.data.devnotes.DevNotesRepository
 import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.lock.ScreenPinning
 import com.haoshield.data.lock.StayOnProtectionRuntime
@@ -44,6 +47,7 @@ import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.NfcManager
 import com.haoshield.domain.service.ShieldScanHandler
+import com.haoshield.ui.devnotes.DevNotesCaptureHost
 import com.haoshield.ui.home.ProtectedTimeStartRequests
 import com.haoshield.ui.launcher.LocalHomeScreen
 import com.haoshield.ui.navigation.HaoShieldNavHost
@@ -78,6 +82,8 @@ abstract class HaoShieldActivity : ComponentActivity() {
 
     @Inject lateinit var stayOnProtectionRuntime: StayOnProtectionRuntime
 
+    @Inject lateinit var devNotesRepository: DevNotesRepository
+
     private val pinAttemptTracker
         get() = stayOnProtectionRuntime.pinAttemptTracker
 
@@ -100,6 +106,9 @@ abstract class HaoShieldActivity : ComponentActivity() {
     // home screen does, from whatever page was left open.
     private val pendingReturnHome = mutableStateOf(false)
 
+    // Set when the Dev notes launcher shortcut opened us. Ignored unless the feature is enabled.
+    private val pendingDevNote = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -109,11 +118,13 @@ abstract class HaoShieldActivity : ComponentActivity() {
             intent?.getBooleanExtra(MainActivity.EXTRA_START_PROTECTED_TIME, false) == true
         pendingOpenPractice.value = intent?.getBooleanExtra(MainActivity.EXTRA_OPEN_PRACTICE, false) == true
         pendingShieldPayload.value = shieldPayloadFrom(intent)
+        pendingDevNote.value = intent?.getBooleanExtra(MainActivity.EXTRA_DEV_NOTE, false) == true
         // Consume them so a later configuration-change recreate doesn't re-navigate or re-scan.
         intent?.removeExtra(MainActivity.EXTRA_UNBLOCK_PACKAGE)
         intent?.removeExtra(MainActivity.EXTRA_OPEN_SESSION)
         intent?.removeExtra(MainActivity.EXTRA_START_PROTECTED_TIME)
         intent?.removeExtra(MainActivity.EXTRA_OPEN_PRACTICE)
+        intent?.removeExtra(MainActivity.EXTRA_DEV_NOTE)
         intent?.data = null
         observeScreenPinning()
         setContent {
@@ -162,6 +173,15 @@ abstract class HaoShieldActivity : ComponentActivity() {
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding(),
                     )
+                    DevNotesCaptureHost()
+                }
+
+                DisposableEffect(navController) {
+                    val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+                        devNotesRepository.setCurrentScreen(destination.route)
+                    }
+                    navController.addOnDestinationChangedListener(listener)
+                    onDispose { navController.removeOnDestinationChangedListener(listener) }
                 }
 
                 // Declared before the scan below, so the collector is subscribed by the time a
@@ -274,6 +294,16 @@ abstract class HaoShieldActivity : ComponentActivity() {
                         pendingOpenPractice.value = false
                     }
                 }
+
+                val openDevNote = pendingDevNote.value
+                val devNotesReady by devNotesRepository.ready.collectAsStateWithLifecycle()
+                val devNotesEnabled by devNotesRepository.enabled.collectAsStateWithLifecycle()
+                LaunchedEffect(openDevNote, devNotesReady, devNotesEnabled) {
+                    if (openDevNote && devNotesReady) {
+                        if (devNotesEnabled) devNotesRepository.openCapture()
+                        pendingDevNote.value = false
+                    }
+                }
                 }
             }
             }
@@ -288,11 +318,13 @@ abstract class HaoShieldActivity : ComponentActivity() {
         pendingStartProtectedTime.value = intent.getBooleanExtra(MainActivity.EXTRA_START_PROTECTED_TIME, false)
         pendingOpenPractice.value = intent.getBooleanExtra(MainActivity.EXTRA_OPEN_PRACTICE, false)
         pendingShieldPayload.value = shieldPayloadFrom(intent)
+        pendingDevNote.value = intent.getBooleanExtra(MainActivity.EXTRA_DEV_NOTE, false)
         if (isHomeScreen && intent.hasCategory(Intent.CATEGORY_HOME)) pendingReturnHome.value = true
         intent.removeExtra(MainActivity.EXTRA_UNBLOCK_PACKAGE)
         intent.removeExtra(MainActivity.EXTRA_OPEN_SESSION)
         intent.removeExtra(MainActivity.EXTRA_START_PROTECTED_TIME)
         intent.removeExtra(MainActivity.EXTRA_OPEN_PRACTICE)
+        intent.removeExtra(MainActivity.EXTRA_DEV_NOTE)
         intent.data = null
     }
 

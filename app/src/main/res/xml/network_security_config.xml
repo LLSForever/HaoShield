@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The reader, Practise and the test build updater are the app's only network uses, all over
-  HTTPS. Plain HTTP is refused everywhere, and only the system's own certificate authorities are
-  trusted.
+  The reader, Practise, the test build updater, and Dev notes (only after the owner sets them
+  up on this phone) are the app's network uses, all over HTTPS. Plain HTTP is refused
+  everywhere, and only the system's own certificate authorities are trusted.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

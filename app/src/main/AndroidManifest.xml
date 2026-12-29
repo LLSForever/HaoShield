@@ -16,8 +16,12 @@
          exercise music from media.falundafa.org, and any link you add yourself from where it
          points (see PracticeLinks). On the practice path the session plays Pudu from that same
          media host, and keeps a copy on the phone. Test builds also ask GitHub for the newest
-         test build (see TestBuildRelease). -->
+         test build (see TestBuildRelease). If the owner unlocks Dev notes on this phone and
+         enters a webhook, notes they write are posted there; otherwise nothing else is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets queued Dev notes wait for a connection and send when it returns. Ordinary use never
+         consults it: nothing is sent unless the owner has unlocked Dev notes on this phone. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lets protected time and a practice turn on Do Not Disturb, when you choose it and have
          granted access in the system's settings. Without access the phone is left as it is. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
