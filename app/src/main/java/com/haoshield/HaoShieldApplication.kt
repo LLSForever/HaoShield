@@ -1,6 +1,7 @@
 package com.haoshield
 
 import android.app.Application
+import com.haoshield.data.devnotes.DevNotesRepository
 import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.gong.GongAlarmScheduler
 import com.haoshield.data.gong.GongRepository
@@ -42,6 +43,8 @@ class HaoShieldApplication : Application() {
     @Inject lateinit var dayActivityStore: DayActivityStore
 
     @Inject lateinit var clock: Clock
+
+    @Inject lateinit var devNotesRepository: DevNotesRepository
 
     override fun onCreate() {
         super.onCreate()
@@ -92,5 +95,12 @@ class HaoShieldApplication : Application() {
 
         // A practice cut short by the app being stopped mustn't leave Do Not Disturb on behind it.
         practiceSessionController.recoverAfterRestart()
+
+        // Dev notes stay idle unless this phone has unlocked them. Queued notes wait for a
+        // connection and go out when it returns; nothing is posted for an ordinary install.
+        applicationScope.launch { devNotesRepository.start() }
+        devNotesRepository.observeOnline()
+            .onEach { online -> if (online) devNotesRepository.flushQueued() }
+            .launchIn(applicationScope)
     }
 }

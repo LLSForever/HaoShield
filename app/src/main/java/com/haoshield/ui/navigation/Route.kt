@@ -30,6 +30,9 @@ sealed class Route(val path: String) {
 
     data object Settings : Route("settings")
 
+    /** Hidden until the owner unlocks it on this device. */
+    data object DevNotes : Route("dev_notes")
+
     data object Permissions : Route("permissions")
 
     /**

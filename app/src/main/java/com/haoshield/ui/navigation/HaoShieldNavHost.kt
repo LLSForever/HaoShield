@@ -39,6 +39,7 @@ import com.haoshield.ui.reader.ReaderScreen
 import com.haoshield.ui.protectedscreen.ProtectedScreen
 import com.haoshield.ui.reflection.ReflectionScreen
 import com.haoshield.ui.scanner.QrScannerScreen
+import com.haoshield.ui.devnotes.DevNotesScreen
 import com.haoshield.ui.settings.SettingsScreen
 import com.haoshield.ui.websites.WebsitesScreen
 import com.haoshield.ui.setup.SetupScreen
@@ -159,6 +160,12 @@ fun HaoShieldNavHost(
                         launchSingleTop = true
                     }
                 },
+                onNavigateToDevNotes = { navController.navigate(Route.DevNotes.path) },
+            )
+        }
+        composable(Route.DevNotes.path) {
+            DevNotesScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable(Route.Permissions.path) {

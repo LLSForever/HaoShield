@@ -2,6 +2,7 @@
 <!--
   Android 11 and below (fullBackupContent). Same intent as backup_rules.xml: keep the live-session
   and shield-token stores off cloud backup so they can't be restored stale onto another device.
+  Dev notes live in the no-backup folder, so they are already left out.
 -->
 <full-backup-content>
     <exclude domain="file" path="datastore/session_preferences.preferences_pb" />

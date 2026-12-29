@@ -89,8 +89,9 @@ encouragement band is not a tally of those pages.
   same host, kept on the device after the first fetch. A recording you add to a practice by
   link is played from the address you gave. Test builds (the ones CI publishes) also ask GitHub for the newest test build
   when the app opens, at most every few hours; that can be turned off in Settings > Updates
-  (see [docs/updates.md](docs/updates.md)). No other host is contacted, and nothing about
-  you is sent. No accounts, no
+  (see [docs/updates.md](docs/updates.md)). If the owner unlocks Dev notes on a phone and
+  enters a webhook, notes written there are posted to that address; ordinary use never
+  does this, and nothing about a person is sent. No other host is contacted. No accounts, no
   analytics, no cloud. The journal, your reading place, your practices and the saved
   copies live and die on the device.
 - **No scores.** Nothing ranks you, against yourself or anyone else. The session screen
