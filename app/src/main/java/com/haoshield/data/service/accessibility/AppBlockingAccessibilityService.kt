@@ -12,6 +12,7 @@ import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
 import com.haoshield.MainActivity
 import com.haoshield.R
+import com.haoshield.data.blocking.SoftBlockGate
 import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.data.lock.ScreenPinning
 import com.haoshield.data.lock.SnapBackPolicy
@@ -52,6 +53,8 @@ class AppBlockingAccessibilityService : AccessibilityService() {
 
     @Inject lateinit var stayOnProtectionRuntime: StayOnProtectionRuntime
 
+    @Inject lateinit var softBlockGate: SoftBlockGate
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @Volatile private var stayOnProtectionLocks: StayOnProtectionLocks = StayOnProtectionLocks.DEFAULT
@@ -73,6 +76,19 @@ class AppBlockingAccessibilityService : AccessibilityService() {
                 if (state == null) {
                     hideBoundary()
                     stayOnProtectionRuntime.pinPromptOutstanding = false
+                    reevaluateForeground()
+                }
+            }
+            .launchIn(serviceScope)
+
+        // Turning the soft block off, with no session running, takes down a boundary it put up.
+        // Await restore first so a live session is never mistaken for none.
+        softBlockGate.observeEnabled()
+            .onEach { enabled ->
+                if (enabled) return@onEach
+                serviceScope.launch {
+                    sessionManager.awaitRestored()
+                    if (sessionManager.getActiveSession() == null) hideBoundary()
                 }
             }
             .launchIn(serviceScope)
@@ -236,7 +252,13 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             // blocked app isn't exposed underneath. Tearing it down here is how the app-switch
             // escape happened — the overlay vanished and never re-appeared on return.
             packageName in TRANSIENT_SYSTEM_PACKAGES -> return
-            blockingPolicy.shouldBlock(packageName) -> showBoundary(packageName, isRelock)
+            blockingPolicy.shouldBlock(
+                packageName = packageName,
+                defaultDialerPackage = defaultDialerPackage(),
+                inputMethodPackage = currentInputMethodPackage(),
+                keyguardLocked = isKeyguardLocked(),
+                screenInteractive = isInteractive(),
+            ) -> showAppBoundary(packageName, isRelock)
             // While the boundary is up, the resting app has already been dismissed Home (see
             // [showBoundary]), so the launcher coming forward is our own doing — and on gesture-nav
             // devices the launcher also hosts the recents switcher. Tearing the boundary down here
@@ -279,11 +301,24 @@ class AppBlockingAccessibilityService : AccessibilityService() {
         }
     }
 
+    private suspend fun showAppBoundary(packageName: String, isRelock: Boolean) {
+        val sessionActive = sessionManager.getActiveSession() != null
+        val soft = !sessionActive && blockingPolicy.isSoftBlockCovering(packageName)
+        showBoundary(
+            packageName = packageName,
+            isRelock = isRelock,
+            messageRes = if (soft && !isRelock) R.string.overlay_soft_message else null,
+            showOpenSession = sessionActive,
+            pauseBeforeUnblock = soft,
+        )
+    }
+
     private fun showBoundary(
         packageName: String,
         isRelock: Boolean,
         messageRes: Int? = null,
         showOpenSession: Boolean = true,
+        pauseBeforeUnblock: Boolean = false,
     ) {
         if (!overlayManager.canDrawOverlay()) {
             // Without overlay permission we can't show the calm screen; at least step the user away.
@@ -312,6 +347,7 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             isRelock = isRelock,
             messageRes = messageRes,
             showOpenSession = showOpenSession,
+            pauseBeforeUnblock = pauseBeforeUnblock,
         )
 
         // Dismiss the resting app rather than leaving it live underneath. The overlay is not part
@@ -374,6 +410,7 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             isRelock -> R.string.overlay_site_relock_message
             reason == RestReason.PROTECTED_TIME -> R.string.overlay_site_protected_message
             reason == RestReason.SET_HOURS -> R.string.overlay_site_hours_message
+            reason == RestReason.SOFT_BLOCK -> R.string.overlay_site_soft_message
             else -> R.string.overlay_site_allowance_message
         }
         showBoundary(
@@ -381,7 +418,14 @@ class AppBlockingAccessibilityService : AccessibilityService() {
             isRelock = isRelock,
             messageRes = message,
             showOpenSession = reason == RestReason.PROTECTED_TIME,
+            pauseBeforeUnblock = reason == RestReason.SOFT_BLOCK,
         )
+    }
+
+    private fun reevaluateForeground() {
+        val packageName = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            ?: return
+        serviceScope.launch { evaluate(packageName, canHide = true, isRelock = false) }
     }
 
     private fun scheduleSiteRecheck(browser: String, afterMillis: Long, isRelock: Boolean = false) {

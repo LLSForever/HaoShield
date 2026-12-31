@@ -167,6 +167,18 @@ class SettingsPreferencesDataStore @Inject constructor(
         dataStore.edit { preferences -> preferences[Keys.PIN_SCREEN] = enabled }
     }
 
+    // --- Soft block social media (Android only) ---
+
+    fun observeSoftBlockSocialEnabled(): Flow<Boolean> =
+        dataStore.data.map { preferences -> preferences[Keys.SOFT_BLOCK_SOCIAL] ?: false }
+
+    suspend fun isSoftBlockSocialEnabled(): Boolean =
+        dataStore.data.first()[Keys.SOFT_BLOCK_SOCIAL] ?: false
+
+    suspend fun setSoftBlockSocialEnabled(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[Keys.SOFT_BLOCK_SOCIAL] = enabled }
+    }
+
     private fun Preferences.readStayOnProtectionLocks(): StayOnProtectionLocks =
         StayOnProtectionLocks.fromStored(
             snapBackIfLeave = this[Keys.SNAP_BACK_IF_LEAVE],
@@ -202,5 +214,6 @@ class SettingsPreferencesDataStore @Inject constructor(
         val ACCESSIBILITY_BUTTON_ACTION = stringPreferencesKey("accessibility_button_action")
         val SNAP_BACK_IF_LEAVE = booleanPreferencesKey("snap_back_if_leave")
         val PIN_SCREEN = booleanPreferencesKey("pin_screen")
+        val SOFT_BLOCK_SOCIAL = booleanPreferencesKey("soft_block_social")
     }
 }

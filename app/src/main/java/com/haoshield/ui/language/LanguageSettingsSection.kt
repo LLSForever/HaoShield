@@ -12,10 +12,15 @@ import com.haoshield.ui.theme.HaoTheme
 
 /** Settings' "Language" section: which language's books the Read shelf puts first. */
 @Composable
-fun LanguageSettingsSection(viewModel: ReadingLanguageViewModel = hiltViewModel()) {
+fun LanguageSettingsSection(
+    showHeading: Boolean = true,
+    viewModel: ReadingLanguageViewModel = hiltViewModel(),
+) {
     val language by viewModel.language.collectAsStateWithLifecycle()
 
-    HaoSectionLabel("LANGUAGE", topDivider = true)
+    if (showHeading) {
+        HaoSectionLabel("LANGUAGE", topDivider = true)
+    }
     Text(
         text = "The books in this language come first when you read. The others stay under " +
             "“Other languages”.",

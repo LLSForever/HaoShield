@@ -1,6 +1,7 @@
 package com.haoshield.ui.settings
 
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,7 +50,6 @@ import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
 import com.haoshield.ui.components.HaoBackLink
-import com.haoshield.ui.components.HaoSectionLabel
 import com.haoshield.ui.language.LanguageSettingsSection
 import com.haoshield.ui.launcher.HomeScreenSettingsSection
 import com.haoshield.ui.onboarding.WayInRows
@@ -75,6 +77,7 @@ fun SettingsScreen(
     val way by viewModel.way.collectAsStateWithLifecycle()
     val doNotDisturb by viewModel.doNotDisturbSetting.collectAsStateWithLifecycle()
     val stayOnProtection by viewModel.stayOnProtectionSetting.collectAsStateWithLifecycle()
+    val softBlock by viewModel.softBlockSetting.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
@@ -96,8 +99,7 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = HaoTheme.spacing.sm),
         )
 
-        // --- MODE ---
-        HaoSectionLabel("MODE")
+        SettingsHeading("Protection and blocking")
         ModeRow(
             title = "Software Mode",
             description = "A lighter way to begin",
@@ -136,8 +138,6 @@ fun SettingsScreen(
             }
         }
 
-        // --- BLOCKED APPS ---
-        HaoSectionLabel("BLOCKED APPS", topDivider = true)
         uiState.blockedGroups.forEach { group ->
             InfoRow(
                 title = group.name,
@@ -146,8 +146,58 @@ fun SettingsScreen(
         }
         LinkRow(title = "Edit blocked apps", onClick = onNavigateToBlockedApps)
 
-        // --- BLOCKING METHOD ---
-        HaoSectionLabel("BLOCKING METHOD", topDivider = true)
+        ToggleRow(
+            title = "Soft block social media",
+            description = when {
+                softBlock.enabled && !softBlock.accessibilityEnabled ->
+                    "Waiting for Hǎo Shield to be turned on in Accessibility settings"
+                softBlock.enabled && !softBlock.overlayGranted ->
+                    "Waiting for permission to show the calm screen over other apps"
+                else ->
+                    "Rests chosen social apps and sites even when no session is running. " +
+                        "A short intention opens one for 15 minutes."
+            },
+            checked = softBlock.enabled,
+            onCheckedChange = { enabled ->
+                if (viewModel.onToggleSoftBlockSocial(enabled)) {
+                    when {
+                        !softBlock.accessibilityEnabled ->
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        else ->
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}"),
+                                ),
+                            )
+                    }
+                }
+            },
+        )
+        if (softBlock.enabled && !softBlock.accessibilityEnabled) {
+            LinkRow(
+                title = "Open Accessibility settings",
+                onClick = {
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
+            )
+        }
+        if (softBlock.enabled && softBlock.accessibilityEnabled && !softBlock.overlayGranted) {
+            LinkRow(
+                title = "Allow display over other apps",
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        ),
+                    )
+                },
+            )
+        }
+
+        LinkRow(title = "Websites in browsers", onClick = onNavigateToWebsites)
+
         ToggleRow(
             title = "Strict blocking",
             description = if (uiState.rootAvailable) {
@@ -163,39 +213,6 @@ fun SettingsScreen(
             enabled = uiState.rootAvailable,
         )
 
-        // --- SESSION ---
-        HaoSectionLabel("SESSION", topDivider = true)
-        ToggleRow(
-            title = "Ambient sound",
-            description = "Soft background tones during a session",
-            checked = uiState.ambientSound,
-            onCheckedChange = viewModel::onToggleAmbientSound,
-        )
-        ToggleRow(
-            title = "Do Not Disturb",
-            description = when {
-                doNotDisturb.enabled && !doNotDisturb.accessGranted ->
-                    "Waiting for your phone to give Hǎo Shield Do Not Disturb access"
-                else ->
-                    "Quiet calls and notifications while protected time runs, with your phone's own " +
-                        "Do Not Disturb exceptions. Each practice has its own switch."
-            },
-            checked = doNotDisturb.enabled,
-            onCheckedChange = { enabled ->
-                if (viewModel.onToggleDoNotDisturb(enabled)) {
-                    context.startActivity(viewModel.doNotDisturbAccessIntent())
-                }
-            },
-        )
-        if (doNotDisturb.enabled && !doNotDisturb.accessGranted) {
-            LinkRow(
-                title = "Allow Do Not Disturb access",
-                onClick = { context.startActivity(viewModel.doNotDisturbAccessIntent()) },
-            )
-        }
-
-        // --- STAY ON PROTECTION SCREEN ---
-        HaoSectionLabel("STAY ON PROTECTION SCREEN", topDivider = true)
         ToggleRow(
             title = "Snap back if I leave",
             description = when {
@@ -231,8 +248,12 @@ fun SettingsScreen(
             modifier = Modifier.padding(vertical = HaoTheme.spacing.sm),
         )
 
-        // --- ACCESSIBILITY BUTTON ---
-        HaoSectionLabel("ACCESSIBILITY BUTTON", topDivider = true)
+        Text(
+            text = "Accessibility button",
+            style = HaoTheme.type.body,
+            color = HaoTheme.colors.ink,
+            modifier = Modifier.padding(top = HaoTheme.spacing.md, bottom = HaoTheme.spacing.xs),
+        )
         ModeRow(
             title = "Open Hǎo Shield",
             description = "A tap brings the app forward",
@@ -263,20 +284,42 @@ fun SettingsScreen(
             modifier = Modifier.padding(vertical = HaoTheme.spacing.sm),
         )
 
-        // --- HOME SCREEN ---
-        HomeScreenSettingsSection()
-
-        // --- WEBSITES ---
-        HaoSectionLabel("WEBSITES", topDivider = true)
-        LinkRow(title = "Websites in browsers", onClick = onNavigateToWebsites)
-
-        // The language question orders the books, so only the practice path is asked.
         if (way.opensPractice) {
-            LanguageSettingsSection()
+            SettingsHeading("Reading")
+            LanguageSettingsSection(showHeading = false)
         }
 
-        // --- APPEARANCE ---
-        HaoSectionLabel("APPEARANCE", topDivider = true)
+        SettingsHeading("Practice and sound")
+        ToggleRow(
+            title = "Ambient sound",
+            description = "Soft background tones during a session",
+            checked = uiState.ambientSound,
+            onCheckedChange = viewModel::onToggleAmbientSound,
+        )
+        ToggleRow(
+            title = "Do Not Disturb",
+            description = when {
+                doNotDisturb.enabled && !doNotDisturb.accessGranted ->
+                    "Waiting for your phone to give Hǎo Shield Do Not Disturb access"
+                else ->
+                    "Quiet calls and notifications while protected time runs, with your phone's own " +
+                        "Do Not Disturb exceptions. Each practice has its own switch."
+            },
+            checked = doNotDisturb.enabled,
+            onCheckedChange = { enabled ->
+                if (viewModel.onToggleDoNotDisturb(enabled)) {
+                    context.startActivity(viewModel.doNotDisturbAccessIntent())
+                }
+            },
+        )
+        if (doNotDisturb.enabled && !doNotDisturb.accessGranted) {
+            LinkRow(
+                title = "Allow Do Not Disturb access",
+                onClick = { context.startActivity(viewModel.doNotDisturbAccessIntent()) },
+            )
+        }
+
+        SettingsHeading("Appearance")
         ModeRow(
             title = "Follow system",
             description = "Match your device's light or dark setting",
@@ -296,16 +339,13 @@ fun SettingsScreen(
             onClick = { viewModel.onSelectTheme(ThemePreference.DARK) },
         )
 
-        // --- UPDATES ---
-        UpdatesSettingsSection()
-
-        // --- ABOUT ---
-        HaoSectionLabel("ABOUT", topDivider = true)
-        LinkRow(title = "Make your Hǎo Shield", onClick = onNavigateToGuide)
+        SettingsHeading("App and updates")
+        HomeScreenSettingsSection(showHeading = false)
+        UpdatesSettingsSection(showHeading = false)
         LinkRow(title = "Permissions", onClick = onNavigateToPermissions)
 
-        // The same three rows as the door. Replaying the introduction does not ask again.
-        HaoSectionLabel("HOW YOU USE IT", topDivider = true)
+        SettingsHeading("About")
+        LinkRow(title = "Make your Hǎo Shield", onClick = onNavigateToGuide)
         WayInRows(selected = way, onSelect = viewModel::onSelectWay)
         if (!way.opensPractice) {
             LinkRow(title = "What Falun Dafa is", onClick = onNavigateToWhatItIs)
@@ -355,6 +395,27 @@ fun SettingsScreen(
 
 private val DOOR_WIDTH = 34.dp
 private val DOOR_HEIGHT = 48.dp
+private val TAP_MIN = 48.dp
+
+@Composable
+private fun SettingsHeading(text: String) {
+    HorizontalDivider(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = HaoTheme.spacing.xl),
+        thickness = 1.dp,
+        color = HaoTheme.colors.stone,
+    )
+    Text(
+        text = text,
+        style = HaoTheme.type.heading,
+        color = HaoTheme.colors.ink,
+        modifier = Modifier.padding(
+            top = HaoTheme.spacing.lg,
+            bottom = HaoTheme.spacing.sm,
+        ),
+    )
+}
 
 @Composable
 private fun ModeRow(
@@ -366,6 +427,7 @@ private fun ModeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = TAP_MIN)
             .clickable(onClick = onClick)
             .padding(vertical = HaoTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -384,6 +446,7 @@ private fun InfoRow(title: String, trailing: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = TAP_MIN)
             .padding(vertical = HaoTheme.spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -404,6 +467,7 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = TAP_MIN)
             .padding(vertical = HaoTheme.spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -437,8 +501,10 @@ private fun LinkRow(title: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = TAP_MIN)
             .clickable(onClick = onClick)
             .padding(vertical = HaoTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = title, style = HaoTheme.type.body, color = HaoTheme.colors.ink)
     }

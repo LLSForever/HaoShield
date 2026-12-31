@@ -2,6 +2,7 @@ package com.haoshield.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoshield.data.blocking.SoftBlockGate
 import com.haoshield.data.blocking.StrictBlockingController
 import com.haoshield.data.focus.DoNotDisturbPreferences
 import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
@@ -46,9 +47,17 @@ data class SettingsUiState(
     val accessibilityButtonAction: AccessibilityButtonAction = AccessibilityButtonAction.OPEN_APP,
     /** A Shield session is running, so the door at the foot of the page leads somewhere. */
     val canLeaveWithoutShield: Boolean = false,
+    val softBlockSocial: Boolean = false,
 ) {
     val hasAnyToken: Boolean get() = hasNfcToken || hasQrToken
 }
+
+/** Soft block of social media, and whether the permissions it needs are already granted. */
+data class SoftBlockSetting(
+    val enabled: Boolean = false,
+    val accessibilityEnabled: Boolean = false,
+    val overlayGranted: Boolean = false,
+)
 
 /** Do Not Disturb during protected time: whether you chose it, and whether the phone allows it. */
 data class DoNotDisturbSetting(
@@ -67,6 +76,7 @@ private data class SessionToggles(
     val strict: Boolean,
     val theme: ThemePreference,
     val accessibilityButton: AccessibilityButtonAction,
+    val softBlock: Boolean,
 )
 
 @HiltViewModel
@@ -82,10 +92,12 @@ class SettingsViewModel @Inject constructor(
     private val doNotDisturb: ProtectedTimeDoNotDisturb,
     private val gongRepository: GongRepository,
     private val shieldPermissions: ShieldPermissions,
+    private val softBlockGate: SoftBlockGate,
 ) : ViewModel() {
 
     private val doNotDisturbAccess = MutableStateFlow(doNotDisturb.isAccessGranted())
     private val accessibilityEnabled = MutableStateFlow(shieldPermissions.isAccessibilityServiceEnabled())
+    private val overlayGranted = MutableStateFlow(shieldPermissions.canDrawOverlay())
 
     val doNotDisturbSetting: StateFlow<DoNotDisturbSetting> = combine(
         doNotDisturbPreferences.observeEnabled(),
@@ -109,6 +121,21 @@ class SettingsViewModel @Inject constructor(
             ),
         )
 
+    val softBlockSetting: StateFlow<SoftBlockSetting> = combine(
+        softBlockGate.observeEnabled(),
+        accessibilityEnabled,
+        overlayGranted,
+    ) { enabled, accessibility, overlay ->
+        SoftBlockSetting(enabled, accessibility, overlay)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SoftBlockSetting(
+            accessibilityEnabled = accessibilityEnabled.value,
+            overlayGranted = overlayGranted.value,
+        ),
+    )
+
     // Passive check (no su invocation, no root prompt) — just whether Strict mode can be offered.
     private val rootAvailable: Boolean = rootShell.isRootBinaryPresent()
 
@@ -117,8 +144,9 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.observeStrictBlockingEnabled(),
         settingsRepository.observeThemePreference(),
         androidSettings.observeAccessibilityButtonAction(),
-    ) { ambient, strict, theme, button ->
-        SessionToggles(ambient, strict, theme, button)
+        softBlockGate.observeEnabled(),
+    ) { ambient, strict, theme, button, softBlock ->
+        SessionToggles(ambient, strict, theme, button, softBlock)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -139,6 +167,7 @@ class SettingsViewModel @Inject constructor(
             rootAvailable = rootAvailable,
             theme = toggles.theme,
             accessibilityButtonAction = toggles.accessibilityButton,
+            softBlockSocial = toggles.softBlock,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -185,6 +214,20 @@ class SettingsViewModel @Inject constructor(
         doNotDisturbAccess.value = doNotDisturb.isAccessGranted()
         doNotDisturb.reapply()
         accessibilityEnabled.value = shieldPermissions.isAccessibilityServiceEnabled()
+        overlayGranted.value = shieldPermissions.canDrawOverlay()
+    }
+
+    /**
+     * Turning the soft block on without the accessibility service or overlay permission saves the
+     * choice and returns true, so the screen can open the phone's settings. It takes effect once
+     * those are granted.
+     */
+    fun onToggleSoftBlockSocial(enabled: Boolean): Boolean {
+        viewModelScope.launch { softBlockGate.setEnabled(enabled) }
+        return enabled && (
+            !shieldPermissions.isAccessibilityServiceEnabled() ||
+                !shieldPermissions.canDrawOverlay()
+            )
     }
 
     fun doNotDisturbAccessIntent() = doNotDisturb.accessSettingsIntent()

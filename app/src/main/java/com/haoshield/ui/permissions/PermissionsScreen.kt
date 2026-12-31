@@ -67,7 +67,8 @@ fun PermissionsScreen(
         Text(
             text = "Hǎo Shield uses the accessibility service only to notice which app is in the " +
                 "foreground, so it can rest a blocked app behind a calm screen while a session is " +
-                "open. It reads no content, records nothing, and sends nothing off your device.",
+                "open, and so Soft block social media can do the same when no session is running. " +
+                "It reads no content, records nothing, and sends nothing off your device.",
             style = HaoTheme.type.body,
             color = HaoTheme.colors.inkSoft,
             modifier = Modifier.padding(top = HaoTheme.spacing.md),

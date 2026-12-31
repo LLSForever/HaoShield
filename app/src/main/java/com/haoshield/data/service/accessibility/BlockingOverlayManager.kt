@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -12,6 +14,7 @@ import android.view.WindowManager
 import android.widget.TextView
 import com.haoshield.R
 import com.haoshield.data.local.SettingsPreferencesDataStore
+import com.haoshield.domain.Hao
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.model.ThemePreference
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,6 +31,9 @@ class BlockingOverlayManager @Inject constructor(
 ) {
     private val windowManager: WindowManager =
         context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var revealUnblock: Runnable? = null
 
     // Whether the cached view is currently attached to the window manager.
     private var attached: Boolean = false
@@ -95,6 +101,7 @@ class BlockingOverlayManager @Inject constructor(
         isRelock: Boolean = false,
         messageRes: Int? = null,
         showOpenSession: Boolean = true,
+        pauseBeforeUnblock: Boolean = false,
     ) {
         if (!canDrawOverlay() || attached) return
 
@@ -108,8 +115,23 @@ class BlockingOverlayManager @Inject constructor(
         )
 
         // Rewire the actions each time — the callbacks close over the current blocked package.
-        view.findViewById<TextView>(R.id.overlay_unblock_action)
-            .setOnClickListener { onUnblock() }
+        val unblock = view.findViewById<TextView>(R.id.overlay_unblock_action)
+        unblock.setOnClickListener { onUnblock() }
+        cancelUnblockPause()
+        if (pauseBeforeUnblock) {
+            // One breath before the way through appears, so the impulse has a moment to settle.
+            unblock.visibility = View.INVISIBLE
+            unblock.isClickable = false
+            val reveal = Runnable {
+                unblock.visibility = View.VISIBLE
+                unblock.isClickable = true
+            }
+            revealUnblock = reveal
+            mainHandler.postDelayed(reveal, Hao.BREATH_MILLIS.toLong())
+        } else {
+            unblock.visibility = View.VISIBLE
+            unblock.isClickable = true
+        }
         view.findViewById<TextView>(R.id.overlay_step_away_action)
             .setOnClickListener { onStepAway() }
         // Outside a session (a site resting for set hours or a spent allowance) there is no
@@ -124,9 +146,15 @@ class BlockingOverlayManager @Inject constructor(
     }
 
     fun hide() {
+        cancelUnblockPause()
         if (!attached) return
         overlayView?.let { view -> runCatching { windowManager.removeView(view) } }
         attached = false
+    }
+
+    private fun cancelUnblockPause() {
+        revealUnblock?.let { mainHandler.removeCallbacks(it) }
+        revealUnblock = null
     }
 
     /**

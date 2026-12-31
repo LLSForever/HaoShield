@@ -94,6 +94,9 @@ enum class RestReason {
 
     /** Today's minutes are spent. */
     ALLOWANCE_SPENT,
+
+    /** Social media is resting outside a session, because that switch is on. */
+    SOFT_BLOCK,
 }
 
 sealed interface WebsiteVerdict {

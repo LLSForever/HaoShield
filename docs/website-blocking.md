@@ -13,7 +13,9 @@ A listed site (and its subdomains) rests:
 
 - during protected time;
 - during set hours, on the days chosen, even without a session (a window may run past midnight);
-- once the daily allowance is spent, until the day turns.
+- once the daily allowance is spent, until the day turns;
+- when Soft block social media is on, if the site is still on the social list, even with no
+  session and even if Rest websites is off. A live session still decides first.
 
 A rested site gets the usual boundary, with its own wording. A written note opens it for fifteen
 minutes, as it does for an app, with or without a session; the note goes in the journal.
