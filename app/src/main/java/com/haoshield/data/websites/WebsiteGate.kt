@@ -1,5 +1,6 @@
 package com.haoshield.data.websites
 
+import com.haoshield.data.blocking.SoftBlockGate
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
 import com.haoshield.domain.model.JournalLibrary
@@ -8,6 +9,7 @@ import com.haoshield.domain.model.UnblockPolicy
 import com.haoshield.domain.repository.JournalRepository
 import com.haoshield.domain.service.Clock
 import com.haoshield.domain.service.SessionManager
+import com.haoshield.domain.websites.RestReason
 import com.haoshield.domain.websites.WebsiteDecision
 import com.haoshield.domain.websites.WebsiteHosts
 import com.haoshield.domain.websites.WebsiteVerdict
@@ -31,6 +33,7 @@ class WebsiteGate @Inject constructor(
     private val sessionManager: SessionManager,
     private val journalRepository: JournalRepository,
     private val clock: Clock,
+    private val softBlockGate: SoftBlockGate,
 ) {
 
     /**
@@ -43,21 +46,43 @@ class WebsiteGate @Inject constructor(
     /** The verdict for [host], with the listed site it matched (the key a pass is written for). */
     suspend fun decide(host: String): Pair<String?, WebsiteVerdict> {
         val rules = store.getRules()
-        if (!rules.enabled) return null to WebsiteVerdict.Open
-        val site = WebsiteHosts.matchingEntry(host, rules.hosts) ?: return null to WebsiteVerdict.Open
-
         sessionManager.awaitRestored()
         val now = clock.nowMillis()
-        val at = localDateTime(now)
-        val verdict = WebsiteDecision.decide(
-            rules = rules,
-            host = host,
-            at = at,
-            sessionActive = sessionManager.getActiveSession() != null,
-            passActive = site in store.getPasses(now),
-            usedTodayMillis = store.getUsage()?.usedOn(at.toLocalDate()) ?: 0L,
-        )
-        return site to verdict
+        val sessionActive = sessionManager.getActiveSession() != null
+
+        if (rules.enabled) {
+            val site = WebsiteHosts.matchingEntry(host, rules.hosts)
+            if (site != null) {
+                val at = localDateTime(now)
+                val passActive = site in store.getPasses(now)
+                val verdict = WebsiteDecision.decide(
+                    rules = rules,
+                    host = host,
+                    at = at,
+                    sessionActive = sessionActive,
+                    passActive = passActive,
+                    usedTodayMillis = store.getUsage()?.usedOn(at.toLocalDate()) ?: 0L,
+                )
+                if (verdict is WebsiteVerdict.Rest) return site to verdict
+                if (sessionActive) return site to verdict
+                if (softBlockGate.shouldSoftBlockSite(host, passActive)) {
+                    return site to WebsiteVerdict.Rest(RestReason.SOFT_BLOCK)
+                }
+                return site to verdict
+            }
+        }
+
+        // Rest websites may be off, or this host may sit outside that list. Soft block still
+        // covers a social site that remains on the website list, and never during a session.
+        if (sessionActive) return null to WebsiteVerdict.Open
+        val socialSite = WebsiteHosts.matchingEntry(host, softBlockGate.socialHosts())
+            ?: return null to WebsiteVerdict.Open
+        val passActive = socialSite in store.getPasses(now)
+        return if (softBlockGate.shouldSoftBlockSite(host, passActive)) {
+            socialSite to WebsiteVerdict.Rest(RestReason.SOFT_BLOCK)
+        } else {
+            socialSite to WebsiteVerdict.Open
+        }
     }
 
     /** Millis until the pass for [site] ends, or null if none is running. */

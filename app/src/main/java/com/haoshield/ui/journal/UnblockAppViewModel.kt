@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.haoshield.data.blocking.SoftBlockGate
 import com.haoshield.data.util.AppLabelProvider
 import com.haoshield.data.websites.WebsiteGate
 import com.haoshield.domain.model.NoteWriting
@@ -27,11 +28,13 @@ data class UnblockAppUiState(
     val hasActiveSession: Boolean = false,
     /** A site rather than an app: it may be passed outside a session too. */
     val isSite: Boolean = false,
+    /** A social app resting under the soft block, with no session running. */
+    val isSoftBlock: Boolean = false,
     /** What to open once the sentence is written: the app itself, or the browser a site was in. */
     val openPackage: String? = null,
 ) {
     /** Whether the sentence can be written here at all. */
-    val canUnblock: Boolean get() = hasActiveSession || isSite
+    val canUnblock: Boolean get() = hasActiveSession || isSite || isSoftBlock
 }
 
 @HiltViewModel
@@ -40,6 +43,7 @@ class UnblockAppViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val unblockAppUseCase: UnblockAppUseCase,
     private val websiteGate: WebsiteGate,
+    private val softBlockGate: SoftBlockGate,
     appLabelProvider: AppLabelProvider,
 ) : ViewModel() {
 
@@ -62,8 +66,9 @@ class UnblockAppViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val hasSession = sessionManager.getActiveSession() != null
-            _uiState.update { it.copy(hasActiveSession = hasSession) }
-            if (!hasSession && site == null) {
+            val soft = !hasSession && site == null && softBlockGate.coversApp(packageName)
+            _uiState.update { it.copy(hasActiveSession = hasSession, isSoftBlock = soft) }
+            if (!hasSession && site == null && !soft) {
                 _uiState.update {
                     it.copy(errorMessage = "Start a protected session before unblocking an app.")
                 }
@@ -107,9 +112,26 @@ class UnblockAppViewModel @Inject constructor(
         viewModelScope.launch {
             val session = sessionManager.getActiveSession()
             if (session == null) {
-                _uiState.update {
-                    it.copy(errorMessage = "No active session. Unblocks last only for the current session.")
+                if (!_uiState.value.isSoftBlock) {
+                    _uiState.update {
+                        it.copy(errorMessage = "No active session. Unblocks last only for the current session.")
+                    }
+                    return@launch
                 }
+                _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+                softBlockGate.allowApp(packageName, current.intentionNote.trim()).fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isSubmitting = false, isCompleted = true) }
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = error.message ?: "Unable to unblock app.",
+                            )
+                        }
+                    },
+                )
                 return@launch
             }
 

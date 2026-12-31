@@ -59,7 +59,11 @@ fun UnblockAppScreen(
         HaoBackLink(onClick = onCancel, label = "Cancel")
 
         Text(
-            text = if (uiState.isSite) "Unblock this site" else "Unblock for this session",
+            text = when {
+                uiState.isSite -> "Unblock this site"
+                uiState.isSoftBlock -> "Unblock this app"
+                else -> "Unblock for this session"
+            },
             style = HaoTheme.type.heading,
             color = HaoTheme.colors.ink,
         )

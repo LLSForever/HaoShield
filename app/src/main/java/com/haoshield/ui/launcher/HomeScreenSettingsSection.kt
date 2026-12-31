@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.haoshield.data.launcher.HomeScreenRole
@@ -33,7 +35,7 @@ import com.haoshield.ui.theme.HaoTheme
  * so another launcher can be picked. The choice itself is only ever made in Android's screens.
  */
 @Composable
-fun HomeScreenSettingsSection() {
+fun HomeScreenSettingsSection(showHeading: Boolean = true) {
     val context = LocalContext.current
     val role = remember(context) { HomeScreenRole(context) }
     var offered by remember { mutableStateOf(role.isOffered()) }
@@ -62,10 +64,13 @@ fun HomeScreenSettingsSection() {
         }
     }
 
-    HaoSectionLabel("HOME SCREEN", topDivider = true)
+    if (showHeading) {
+        HaoSectionLabel("HOME SCREEN", topDivider = true)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .padding(vertical = HaoTheme.spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -119,6 +124,7 @@ fun HomeScreenSettingsSection() {
             color = HaoTheme.colors.ink,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clickable { open(role.chooseIntent()) }
                 .padding(vertical = HaoTheme.spacing.sm),
         )

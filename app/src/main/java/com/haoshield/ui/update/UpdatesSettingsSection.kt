@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -27,13 +29,18 @@ import com.haoshield.ui.theme.HaoTheme
  * it only says so.
  */
 @Composable
-fun UpdatesSettingsSection(viewModel: UpdateViewModel = hiltViewModel()) {
+fun UpdatesSettingsSection(
+    showHeading: Boolean = true,
+    viewModel: UpdateViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val autoCheck by viewModel.autoCheck.collectAsStateWithLifecycle()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
-    HaoSectionLabel("UPDATES", topDivider = true)
+    if (showHeading) {
+        HaoSectionLabel("UPDATES", topDivider = true)
+    }
     Text(
         text = "This phone has ${viewModel.installedVersionName}",
         style = HaoTheme.type.body,
@@ -54,6 +61,7 @@ fun UpdatesSettingsSection(viewModel: UpdateViewModel = hiltViewModel()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .padding(vertical = HaoTheme.spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -97,6 +105,7 @@ fun UpdatesSettingsSection(viewModel: UpdateViewModel = hiltViewModel()) {
             color = HaoTheme.colors.ink,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clickable(onClick = viewModel::checkNow)
                 .padding(vertical = HaoTheme.spacing.sm),
         )
