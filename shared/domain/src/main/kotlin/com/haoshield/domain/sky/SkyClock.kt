@@ -30,6 +30,9 @@ data class SkyMoment(
     val blend: Float,
 )
 
+/** A point on the sun or moon's path, as fractions of the screen. */
+data class SkyArc(val x: Float, val y: Float)
+
 /**
  * Where the sun and moon sit, and which sky is showing.
  *
@@ -81,11 +84,12 @@ object SkyClock {
         val into = ((minute - start + 1440) % 1440).coerceIn(0, span)
         val progress = into / span.toFloat()
         val blend = ((progress - 0.82f) / 0.18f).coerceIn(0f, 1f)
+        val arc = arc(phase, progress)
         return SkyMoment(
             phase = phase,
             phaseProgress = progress,
-            arcX = arcX(phase, progress),
-            arcY = arcY(phase, progress),
+            arcX = arc.x,
+            arcY = arc.y,
             blendTo = next(phase),
             blend = blend,
         )
@@ -103,8 +107,13 @@ object SkyClock {
         val into = ((minute - start + 1440) % 1440).coerceIn(0, span)
         val progress = into / span.toFloat()
         val blend = ((progress - 0.82f) / 0.18f).coerceIn(0f, 1f)
-        return SkyMoment(phase, progress, arcX(phase, progress), arcY(phase, progress), next(phase), blend)
+        val arc = arc(phase, progress)
+        return SkyMoment(phase, progress, arc.x, arc.y, next(phase), blend)
     }
+
+    /** Where the sun or moon sits at [progress] through [phase]. */
+    fun arc(phase: SkyPhase, progress: Float): SkyArc =
+        SkyArc(arcX(phase, progress), arcY(phase, progress))
 
     private fun bounds(
         phase: SkyPhase,
