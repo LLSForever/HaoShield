@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
@@ -44,13 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.haoshield.R
 import com.haoshield.domain.ScreenRest
 import com.haoshield.domain.model.SessionMode
 import com.haoshield.ui.components.HaoPrimaryButton
@@ -186,9 +180,6 @@ fun ProtectedScreen(
         // the still centre sits a little higher, so the names under the incense, End, and the
         // music mark each keep their own paper.
         val compact = maxWidth < 400.dp || maxHeight < 740.dp
-        val incenseWidth = if (compact) 120.dp else 156.dp
-        val incenseHeight = if (compact) 180.dp else 234.dp
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -199,9 +190,8 @@ fun ProtectedScreen(
                 .padding(horizontal = HaoTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Weighted so the still centre sits a little above the middle, leaving the lower
-            // half room for the intention field to fade in without moving the incense.
-            Spacer(modifier = Modifier.weight(if (compact) 0.28f else 0.35f))
+            // A short rest of paper above 好, so the lotus can hold the lower half.
+            Spacer(modifier = Modifier.weight(if (compact) 0.08f else 0.12f))
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -233,26 +223,6 @@ fun ProtectedScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                // Incense below the clock — time passing without being counted. Faint, and it
-                // withdraws with the rest of the still centre while an intention is written.
-                // The burner is the screen's one picture. On a short or narrow phone it sits
-                // nearer its drawn 120×180 size, so the names below it and the bottom controls
-                // keep a clear margin of paper around it.
-                Image(
-                    painter = painterResource(R.drawable.ill_session_incense),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(top = if (compact) HaoTheme.spacing.md else HaoTheme.spacing.lg)
-                        .size(width = incenseWidth, height = incenseHeight),
-                    contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
-                )
-
-                RestHint(
-                    visible = showRestHint,
-                    modifier = Modifier.padding(top = HaoTheme.spacing.sm),
-                )
-
                 PracticeDock(
                     onRead = onNavigateToReader,
                     onGong = onNavigateToGong,
@@ -272,9 +242,23 @@ fun ProtectedScreen(
                 )
             }
 
-            // Open water below the still centre. The intention field fades in over this room
-            // rather than growing the column and lifting the incense.
-            Spacer(modifier = Modifier.weight(if (compact) 0.48f else 0.35f))
+            RestHint(
+                visible = showRestHint,
+                modifier = Modifier
+                    .padding(top = HaoTheme.spacing.sm)
+                    .graphicsLayer { alpha = stillness },
+            )
+
+            LotusOnWater(
+                elapsedMillis = uiState.elapsedMillis,
+                resting = resting,
+                modifier = Modifier
+                    .padding(top = HaoTheme.spacing.sm)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .homeNavTrack(HaoTheme.spacing.xl)
+                    .graphicsLayer { alpha = stillness },
+            )
 
             // Shield sessions still say how they end, low on the page. Software sessions keep
             // that ending in the top-left corner, out of the thumb's way.

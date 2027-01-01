@@ -9,6 +9,7 @@ enum class EmergencyExitStep {
 
 data class ProtectedScreenUiState(
     val formattedElapsedTime: String = "00:00",
+    val elapsedMillis: Long = 0L,
     val sessionMode: SessionMode? = null,
     val isSessionActive: Boolean = false,
     val isAmbientMusicPlaying: Boolean = false,
