@@ -5,48 +5,38 @@ this.
 
 ## Turning it on and off
 
-- **Settings → Home screen → Use as your home screen.** Turning the switch on lets Android see
+- **Settings → App and updates → Use as your home screen.** Turning the switch on lets Android see
   Hǎo Shield as a home app (until then it isn't even in the phone's list), then opens Android's
-  own screen to choose it. On Android 10 and later that is the system's "use as your home app?"
-  question; on Android 8 and 9 it is the phone's home app settings page. The app never makes the
-  choice for you.
+  own screen to choose it. The app never makes the choice for you.
 - **Turning it off** withdraws the option and, if Hǎo Shield was your home screen, opens the
   phone's home app page so you can pick your usual launcher again.
-- **From the home screen itself:** the bottom of the app list has "Choose another home screen".
+- **From the home screen itself:** the app panel has "Choose another home screen".
 - **Always:** uninstalling Hǎo Shield gives the phone back its usual launcher, and safe mode
   starts the phone's own launcher.
 
 ## What it is
 
-Pressing Home opens the same Home you know: the 好 glyph and the temple along the foot of the
-screen, and the links the path allows. A swipe up, or the "Apps" link, opens a plain list of
-your apps by name, with a search that looks only at the names on the phone. A long press on an
-app opens the phone's own page for it. Work-profile apps are listed with "work" after the name.
+Pressing Home opens a quiet paper screen: the time and date, one quiet line when there is one,
+the 好 glyph, the temple, and the links the path allows. Apps are not the focus. A faint sliver
+on the edge holds them.
 
-Back on Home stays on Home. Pressing Home from anywhere inside comes back to it.
+- **Tap** the sliver to open a translucent edge panel for browsing, reordering favourites, and
+  hiding apps.
+- **Hold** and slide to scrub favourites, then all apps A to Z. Release opens the app under the
+  thumb. Slide back onto the sliver to cancel.
+- **Flick up**, or swipe up on empty Home, to search. Favourites that match come first.
 
-## How it works
-
-`HomeLauncherActivity` is the same app as `MainActivity` (both extend `HaoShieldActivity`) in a
-task of its own, declared disabled in the manifest with the HOME category. `HomeScreenRole`
-enables it and asks Android to choose it. The app list comes from Android's launcher service
-(`InstalledApps`), so no permission beyond the existing launchable-apps query is needed.
+Favourites start empty. Settings → App and updates can move the sliver to the left, hide the
+quiet line, and restore hidden apps.
 
 ## Protected time
 
-While a session runs, apps you have chosen to rest leave the ordinary list. They are not gone.
-A closed line at the foot, **Rested**, holds them. Opening one is the same written sentence and
-the same fifteen minutes as the boundary. Search does not surface a rested app while that line
-is closed. An empty search that would have found one says that some apps are resting. Ending
-the session puts the list back. The accessibility boundary is unchanged, and so are websites.
-
-## What it doesn't do yet
-
-Favourites, and a quiet line for the next gong, are still later. [Three ways in](three-ways-in.md)
-sets those out, along with the choice of what Home opens onto. The known gaps below stay gaps.
+Blocked apps stay in the lists, faded. Opening one still meets the existing pause and intention
+cover. Soft-blocked social apps are faded the same way, and the existing soft cover still
+appears. The launcher never skips blocking.
 
 ## Known limits
 
 - On many phones the recents screen and the swipe-home animation still belong to the phone's
-  own launcher when another app is the home screen. They work, but can look plainer.
-- Not yet tried on a real phone.
+  own launcher when another app is the home screen.
+- The hold, scrub and flick gestures need a real phone to judge.

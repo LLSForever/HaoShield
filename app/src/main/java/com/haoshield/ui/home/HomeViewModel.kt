@@ -5,6 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.haoshield.data.gong.GongRepository
 import com.haoshield.data.permission.ShieldPermissions
 import com.haoshield.data.practice.PracticeSessionController
+import com.haoshield.domain.gong.GongPlanner
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ScanMode
 import com.haoshield.domain.model.SessionMode
@@ -38,6 +42,7 @@ data class HomeUiState(
     val elapsedMinutes: Long = 0,
     val isStarting: Boolean = false,
     val errorMessage: String? = null,
+    val sessionIntention: String? = null,
 ) {
     val hasAnyToken: Boolean get() = hasNfcToken || hasQrToken
 }
@@ -113,6 +118,7 @@ class HomeViewModel @Inject constructor(
             elapsedMinutes = (session?.elapsedMillis ?: 0L) / 60_000L,
             isStarting = localState.isStarting,
             errorMessage = localState.errorMessage,
+            sessionIntention = session?.session?.intention,
         )
     }
 
@@ -123,6 +129,25 @@ class HomeViewModel @Inject constructor(
     ) { stored, seen ->
         WayIn.resolve(stored, seen)?.opensPractice == true
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /** Next gong, only on the practice path and only when a schedule is actually on. */
+    val nextGongLabel: StateFlow<String?> = combine(
+        showsPractice,
+        gongRepository.observeSchedules(),
+        gongRepository.observeSilencedSittings(),
+        gongRepository.observeExtraSitting(),
+    ) { practice, schedules, silenced, extra ->
+        if (!practice) return@combine null
+        if (schedules.none { it.enabled } && extra == null) return@combine null
+        val next = GongPlanner.nextRings(
+            schedules = schedules,
+            after = Instant.now(),
+            phoneZone = ZoneId.systemDefault(),
+            silencedSittings = silenced,
+            extra = extra,
+        ).firstOrNull() ?: return@combine null
+        DateTimeFormatter.ofPattern("HH:mm").format(next.at.atZone(ZoneId.systemDefault()))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val stillGoing: StateFlow<List<StillGoing>> = combine(
         showsPractice,

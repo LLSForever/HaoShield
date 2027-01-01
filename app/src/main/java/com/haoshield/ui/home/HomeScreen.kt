@@ -31,7 +31,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -52,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.ui.components.HaoGlyphButton
+import com.haoshield.ui.launcher.LauncherOverlay
+import com.haoshield.ui.launcher.LauncherViewModel
 import com.haoshield.ui.launcher.LocalHomeScreen
 import com.haoshield.ui.navigation.Route
 import com.haoshield.ui.theme.HaoMotion
@@ -65,12 +74,23 @@ fun HomeScreen(
     onNavigateToProtected: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
+    launcherViewModel: LauncherViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showsPractice by viewModel.showsPractice.collectAsStateWithLifecycle()
     val stillGoing by viewModel.stillGoing.collectAsStateWithLifecycle()
     val updateState by updateViewModel.homeState.collectAsStateWithLifecycle()
+    val nextGong by viewModel.nextGongLabel.collectAsStateWithLifecycle()
+    val launcherState by launcherViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var searchRequest by remember { mutableIntStateOf(0) }
+    var clock by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clock = LocalTime.now()
+            delay(15_000)
+        }
+    }
 
     // Test builds look for a newer one when Home opens; the updater itself keeps that to once
     // every few hours, and only if you've left it on in Settings.
@@ -106,8 +126,7 @@ fun HomeScreen(
     }
 
     // As the phone's home screen, Home is the bottom of everything: Back stays here rather than
-    // closing it, and a swipe up opens the apps, as on most home screens. The "Apps" link below
-    // does the same for anyone who doesn't swipe.
+    // closing it, and a swipe up opens search.
     val isHomeScreen = LocalHomeScreen.current
     BackHandler(enabled = isHomeScreen) { /* Home is already home. */ }
     val swipeToApps = with(LocalDensity.current) { SWIPE_TO_APPS.toPx() }
@@ -116,7 +135,7 @@ fun HomeScreen(
             var travelled = 0f
             detectVerticalDragGestures(
                 onDragStart = { travelled = 0f },
-                onDragEnd = { if (travelled < -swipeToApps) onNavigate(Route.Apps.path) },
+                onDragEnd = { if (travelled < -swipeToApps) searchRequest += 1 },
                 onVerticalDrag = { _, dragAmount -> travelled += dragAmount },
             )
         }
@@ -137,6 +156,38 @@ fun HomeScreen(
                 .padding(horizontal = HaoTheme.spacing.screenH),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (isHomeScreen) {
+                Spacer(modifier = Modifier.height(HaoTheme.spacing.lg))
+                Text(
+                    text = clock.format(DateTimeFormatter.ofPattern("H:mm")),
+                    style = HaoTheme.type.timer,
+                    color = HaoTheme.colors.ink,
+                )
+                Text(
+                    text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                    style = HaoTheme.type.caption,
+                    color = HaoTheme.colors.inkSoft,
+                    modifier = Modifier.padding(top = HaoTheme.spacing.sm),
+                )
+                val quiet = when {
+                    !launcherState.quietLine -> null
+                    uiState.phase == HomePhase.Active && !uiState.sessionIntention.isNullOrBlank() ->
+                        uiState.sessionIntention
+                    uiState.phase == HomePhase.Active -> subtitleFor(uiState)
+                    showsPractice && nextGong != null -> "Next gong  ·  $nextGong"
+                    else -> null
+                }
+                if (quiet != null) {
+                    Text(
+                        text = quiet,
+                        style = HaoTheme.type.caption,
+                        color = HaoTheme.colors.inkSoft,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = HaoTheme.spacing.sm),
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.weight(1f))
 
             // The glyph and its label are one target: "Tap to begin" sitting outside the tap zone was
@@ -270,7 +321,6 @@ fun HomeScreen(
                     HomeLink("Practise") { onNavigate(Route.Practice.path) }
                 }
                 HomeLink("Reflections") { onNavigate(Route.Journal.path) }
-                if (isHomeScreen) HomeLink("Apps") { onNavigate(Route.Apps.path) }
                 HomeLink("Settings") { onNavigate(Route.Settings.path) }
             }
 
@@ -294,6 +344,14 @@ fun HomeScreen(
             contentScale = ContentScale.Crop,
             colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
         )
+
+        if (isHomeScreen) {
+            LauncherOverlay(
+                state = launcherState,
+                viewModel = launcherViewModel,
+                openSearchRequest = searchRequest,
+            )
+        }
     }
 }
 

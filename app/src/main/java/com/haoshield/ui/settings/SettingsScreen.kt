@@ -52,6 +52,7 @@ import com.haoshield.domain.model.ThemePreference
 import com.haoshield.ui.components.HaoBackLink
 import com.haoshield.ui.language.LanguageSettingsSection
 import com.haoshield.ui.launcher.HomeScreenSettingsSection
+import com.haoshield.ui.launcher.LauncherSettingsSection
 import com.haoshield.ui.onboarding.WayInRows
 import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoMotion
@@ -341,6 +342,7 @@ fun SettingsScreen(
 
         SettingsHeading("App and updates")
         HomeScreenSettingsSection(showHeading = false)
+        LauncherSettingsSection()
         UpdatesSettingsSection(showHeading = false)
         LinkRow(title = "Permissions", onClick = onNavigateToPermissions)
 
