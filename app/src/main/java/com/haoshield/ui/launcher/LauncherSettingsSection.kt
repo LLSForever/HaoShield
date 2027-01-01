@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.haoshield.data.launcher.BubbleSide
-import com.haoshield.ui.components.HaoSelectionDot
 import com.haoshield.ui.theme.HaoTheme
 
 /** Home-screen bubble settings. Shown under App and updates, beside the home-screen switch. */
@@ -26,20 +24,6 @@ fun LauncherSettingsSection(
     viewModel: LauncherViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    Text(
-        text = "Bubble side",
-        style = HaoTheme.type.body,
-        color = HaoTheme.colors.ink,
-        modifier = Modifier.padding(top = HaoTheme.spacing.md),
-    )
-    Text(
-        text = "The faint sliver sits on this edge. Right is the default.",
-        style = HaoTheme.type.caption,
-        color = HaoTheme.colors.inkSoft,
-    )
-    SideRow("Right", state.bubbleSide == BubbleSide.RIGHT) { viewModel.setBubbleSide(BubbleSide.RIGHT) }
-    SideRow("Left", state.bubbleSide == BubbleSide.LEFT) { viewModel.setBubbleSide(BubbleSide.LEFT) }
 
     Row(
         modifier = Modifier
@@ -95,25 +79,5 @@ fun LauncherSettingsSection(
                     .padding(vertical = HaoTheme.spacing.sm),
             )
         }
-    }
-}
-
-@Composable
-private fun SideRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-            .padding(vertical = HaoTheme.spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HaoSelectionDot(selected = selected)
-        Text(
-            text = label,
-            style = HaoTheme.type.body,
-            color = HaoTheme.colors.ink,
-            modifier = Modifier.padding(start = HaoTheme.spacing.md),
-        )
     }
 }
