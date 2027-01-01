@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,8 +52,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -331,6 +335,7 @@ fun HomeScreen(
 
         CoupletLinks(
             showsPractice = showsPractice,
+            screenWidth = maxWidth,
             screenHeight = maxHeight,
             onRead = { onNavigate(Route.ReaderLibrary.path) },
             onPractise = { onNavigate(Route.Practice.path) },
@@ -366,7 +371,7 @@ private fun SkyBody(
             SkyPhase.NIGHT -> R.drawable.ill_sky_night
         },
     )
-    val size = if (phase == SkyPhase.DAY || phase == SkyPhase.NIGHT) 132.dp else 150.dp
+    val size = CoupletLayout.skyBodyDp(phase).dp
     val sizePx = with(LocalDensity.current) { size.toPx() }
     val shown by animateFloatAsState(alpha, tween(HaoMotion.GENTLE), label = "sky")
     Image(
@@ -394,6 +399,7 @@ private fun SkyBody(
 @Composable
 private fun CoupletLinks(
     showsPractice: Boolean,
+    screenWidth: androidx.compose.ui.unit.Dp,
     screenHeight: androidx.compose.ui.unit.Dp,
     onRead: () -> Unit,
     onPractise: () -> Unit,
@@ -402,67 +408,117 @@ private fun CoupletLinks(
 ) {
     val dark = LocalHaoIsDark.current
     val color = if (dark) Color(0xFF98A695) else Color(0xFF7A8377)
-    // Short screens tighten the letter step before a column can reach the low sun.
-    val step = if (screenHeight < 700.dp) 12.dp else 15.dp
-    val top = if (screenHeight < 700.dp) 168.dp else 210.dp
+    val metrics = CoupletLayout.metrics(screenWidth.value, screenHeight.value, showsPractice)
+    val top = metrics.top.dp
+    val step = metrics.step.dp
+    val gap = metrics.gap.dp
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = top, start = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (showsPractice) {
-                StackedWord("Practise", step, color, onPractise)
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-            StackedWord("Settings", step, color, onSettings)
+        CoupletColumn(
+            fromStart = true,
+            top = top,
+            step = step,
+            gap = gap,
+            color = color,
+            first = if (showsPractice) "Practise" to onPractise else null,
+            second = "Settings" to onSettings,
+        )
+        CoupletColumn(
+            fromStart = false,
+            top = top,
+            step = step,
+            gap = gap,
+            color = color,
+            first = if (showsPractice) "Read" to onRead else null,
+            second = "Reflections" to onReflections,
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CoupletColumn(
+    fromStart: Boolean,
+    top: androidx.compose.ui.unit.Dp,
+    step: androidx.compose.ui.unit.Dp,
+    gap: androidx.compose.ui.unit.Dp,
+    color: Color,
+    first: Pair<String, () -> Unit>?,
+    second: Pair<String, () -> Unit>,
+) {
+    val inset = CoupletLayout.TOUCH_INSET.dp
+    Column(
+        modifier = Modifier
+            .align(if (fromStart) Alignment.TopStart else Alignment.TopEnd)
+            .padding(
+                top = top,
+                start = if (fromStart) inset else 0.dp,
+                end = if (fromStart) 0.dp else inset,
+            )
+            .width(CoupletLayout.TOUCH_WIDTH.dp),
+    ) {
+        if (first != null) {
+            StackedWord(first.first, fromStart, step, color, first.second)
+            Spacer(modifier = Modifier.height(gap))
         }
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = top, end = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (showsPractice) {
-                StackedWord("Read", step, color, onRead)
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-            StackedWord("Reflections", step, color, onReflections)
-        }
+        StackedWord(second.first, fromStart, step, color, second.second)
     }
 }
 
 @Composable
 private fun StackedWord(
     word: String,
+    fromStart: Boolean,
     step: androidx.compose.ui.unit.Dp,
     color: Color,
     onClick: () -> Unit,
 ) {
     val letters = word.uppercase()
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    // Touch centre sits inward of the letter centre, so the hit area grows toward the painting.
+    val shift = (CoupletLayout.TOUCH_INSET + CoupletLayout.TOUCH_WIDTH / 2f - CoupletLayout.CENTRE_FROM_EDGE).dp
+    Box(
         modifier = Modifier
-            .width(56.dp)
-            .heightIn(min = 48.dp)
+            .fillMaxWidth()
+            .heightIn(min = CoupletLayout.MIN_TOUCH.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .clearAndSetSemantics { contentDescription = word },
+            .clearAndSetSemantics {
+                contentDescription = word
+                role = Role.Button
+                onClick(label = word) {
+                    onClick()
+                    true
+                }
+            },
     ) {
-        letters.forEachIndexed { index, letter ->
-            Text(
-                text = letter.toString(),
-                style = TextStyle(
-                    fontFamily = NotoSerif,
-                    fontSize = if (index == 0) 16.5.sp else 13.5.sp,
-                ),
-                color = color,
-                modifier = Modifier.height(step),
-            )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(x = if (fromStart) -shift else shift)
+                .width(28.dp),
+        ) {
+            letters.forEachIndexed { index, letter ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(step),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = letter.toString(),
+                        style = TextStyle(
+                            fontFamily = NotoSerif,
+                            fontSize = if (index == 0) 16.5.sp else 13.5.sp,
+                        ),
+                        color = color,
+                        modifier = Modifier
+                            .wrapContentHeight(unbounded = true)
+                            .clearAndSetSemantics { },
+                    )
+                }
+            }
         }
     }
 }
