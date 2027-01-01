@@ -6,15 +6,13 @@ import org.junit.Test
 class LotusOpennessTest {
 
     @Test
-    fun `the lotus opens fully at one hour and stays open`() {
-        assertEquals(0f, lotusOpenness(0L), 0.001f)
-        assertEquals(0.5f, lotusOpenness(30 * 60 * 1000L), 0.001f)
-        assertEquals(1f, lotusOpenness(60 * 60 * 1000L), 0.001f)
-        assertEquals(1f, lotusOpenness(90 * 60 * 1000L), 0.001f)
-    }
-
-    @Test
-    fun `a planned length opens the lotus at that time`() {
-        assertEquals(1f, lotusOpenness(20 * 60 * 1000L, plannedMillis = 20 * 60 * 1000L), 0.001f)
+    fun `each half minute moves to the next flower frame`() {
+        assertEquals(0, lotusFrameIndex(0L))
+        assertEquals(0, lotusFrameIndex(29_999L))
+        assertEquals(1, lotusFrameIndex(30_000L))
+        assertEquals(40, lotusFrameIndex(20 * 60_000L))
+        assertEquals(80, lotusFrameIndex(40 * 60_000L))
+        assertEquals(120, lotusFrameIndex(60 * 60_000L))
+        assertEquals(120, lotusFrameIndex(90 * 60_000L))
     }
 }
