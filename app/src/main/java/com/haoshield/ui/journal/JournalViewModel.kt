@@ -6,22 +6,41 @@ import com.haoshield.domain.encouragement.EncouragementHeader
 import com.haoshield.domain.encouragement.EncouragementStore
 import com.haoshield.domain.model.DayActivities
 import com.haoshield.domain.model.DayActivity
+import com.haoshield.domain.model.DayRidge
+import com.haoshield.domain.model.JournalByDay
+import com.haoshield.domain.model.JournalEntry
+import com.haoshield.domain.model.JournalEntryType
 import com.haoshield.domain.model.WayIn
 import com.haoshield.domain.repository.DayActivityStore
+import com.haoshield.domain.repository.JournalRepository
 import com.haoshield.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class ReflectionsDayCard(
     val epochDay: Long,
     val dateLabel: String,
     val lines: List<String>,
+    val rows: List<DayFact> = emptyList(),
+    val ridge: Float = DayRidge.VALLEY,
+    val missed: Boolean = true,
+)
+
+data class DayFact(val label: String, val value: String)
+
+data class DayJournalPage(
+    val id: Long,
+    val timeLabel: String,
+    val text: String,
 )
 
 @HiltViewModel
@@ -29,7 +48,11 @@ class JournalViewModel @Inject constructor(
     encouragement: EncouragementStore,
     dayActivityStore: DayActivityStore,
     settingsRepository: SettingsRepository,
+    private val journalRepository: JournalRepository,
 ) : ViewModel() {
+
+    private val _openEditor = Channel<Long>(Channel.BUFFERED)
+    val openEditor = _openEditor.receiveAsFlow()
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
@@ -52,16 +75,75 @@ class JournalViewModel @Inject constructor(
         DayActivities.timeline(stored, today).map { day ->
             ReflectionsDayCard(
                 epochDay = day.epochDay,
-                dateLabel = dateLabel(day.epochDay, today),
+                dateLabel = ridgeDateLabel(day.epochDay),
                 lines = linesFor(day, practice),
+                rows = rowsFor(day, practice),
+                ridge = DayRidge.height(day, practice),
+                missed = DayRidge.missed(day, practice),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private fun dateLabel(epochDay: Long, today: Long): String = when (epochDay) {
-        today -> "Today"
-        today - 1 -> "Yesterday"
-        else -> JournalDateFormatter.formatEpochDay(epochDay)
+    val journal: StateFlow<Map<Long, List<DayJournalPage>>> = journalRepository.observeEntries()
+        .combine(days) { entries, timeline ->
+            timeline.associate { day ->
+                day.epochDay to JournalByDay.onDay(entries, day.epochDay, zone).map { entry ->
+                    DayJournalPage(
+                        id = entry.id,
+                        timeLabel = JournalByDay.timeOfDay(entry, zone),
+                        text = entry.content.trim(),
+                    )
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun writeAbout(epochDay: Long) {
+        viewModelScope.launch {
+            val today = LocalDate.now(zone).toEpochDay()
+            val millis = if (epochDay == today) {
+                System.currentTimeMillis()
+            } else {
+                LocalDate.ofEpochDay(epochDay).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+            }
+            val saved = journalRepository.saveEntry(
+                JournalEntry(
+                    content = "",
+                    createdAtEpochMillis = millis,
+                    type = JournalEntryType.JOURNAL,
+                    updatedAtEpochMillis = millis,
+                ),
+            )
+            _openEditor.send(saved.id)
+        }
+    }
+
+    private fun rowsFor(day: DayActivity, practice: Boolean): List<DayFact> {
+        if (!practice) {
+            return listOf(DayFact("Quiet time", quietValue(day)))
+        }
+        return listOf(
+            DayFact("Reading", readingValue(day.readingMillis)),
+            DayFact("Gong", sittingValue(day.gongCount)),
+            DayFact("Practice", sittingValue(day.practiceCount)),
+        )
+    }
+
+    private fun readingValue(millis: Long): String = when {
+        millis <= 0L -> "none yet"
+        millis < 60_000L -> "a glance"
+        else -> minutesPhrase(millis)
+    }
+
+    private fun sittingValue(count: Int): String = when (count) {
+        0 -> "none yet"
+        1 -> "1 sitting"
+        else -> "$count sittings"
+    }
+
+    private fun quietValue(day: DayActivity): String = when {
+        day.sessionCount <= 0 && day.protectedMillis <= 0L -> "none yet"
+        else -> minutesPhrase(day.protectedMillis)
     }
 
     private fun linesFor(day: DayActivity, practice: Boolean): List<String> {

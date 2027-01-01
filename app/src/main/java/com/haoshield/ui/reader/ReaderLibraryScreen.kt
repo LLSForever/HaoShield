@@ -1,5 +1,6 @@
 package com.haoshield.ui.reader
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -54,6 +58,19 @@ fun ReaderLibraryScreen(
         onPauseOrDispose { }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.ill_home_landscape),
+            contentDescription = null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            alignment = Alignment.BottomCenter,
+            contentScale = ContentScale.FillWidth,
+            alpha = 0.28f,
+            colorFilter = ColorFilter.tint(HaoTheme.colors.ink),
+        )
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -108,10 +125,11 @@ fun ReaderLibraryScreen(
         Text(
             text = "The books are loaded from falundafa.org when you open them, and the copy " +
                 "is kept only on this phone. Nothing about you is sent.",
-            modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.lg),
+            modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = 120.dp),
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkFaint,
         )
+    }
     }
 }
 
@@ -213,7 +231,7 @@ private fun EditionEntry(
     }
 }
 
-/** A thin seal-red line: how far through the book your place is. */
+/** A thin gold line: how far through the book your place is. */
 @Composable
 private fun ProgressLine(progress: Float) {
     Box(
@@ -227,7 +245,7 @@ private fun ProgressLine(progress: Float) {
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .background(HaoTheme.colors.seal),
+                .background(HaoTheme.colors.gold),
         )
     }
 }
