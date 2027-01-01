@@ -25,6 +25,7 @@ on:
     branches:
       - main
       - 'feature/**'
+      - 'fix/**'
       - 'claude/**'
   workflow_dispatch:
 
