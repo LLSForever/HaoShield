@@ -54,6 +54,30 @@ class SkyClockTest {
     }
 
     @Test
+    fun `Brisbane on new year's day is night after civil dusk`() {
+        val zone = ZoneId.of("Australia/Brisbane")
+        val solar = SkyClock.solarDay(LocalDate.of(2027, 1, 1), SkyClock.placeForZone(zone.id), zone)
+        assertNotNull(solar)
+        assertEquals(SkyPhase.DAY, SkyClock.moment(LocalTime.of(12, 0), solar).phase)
+        assertEquals(SkyPhase.DUSK, SkyClock.moment(LocalTime.of(18, 30), solar).phase)
+        assertEquals(SkyPhase.NIGHT, SkyClock.moment(LocalTime.of(19, 35), solar).phase)
+        assertTrue(solar!!.civilDuskMinute in (19 * 60)..(19 * 60 + 25))
+        assertTrue(solar.civilDuskMinute < 19 * 60 + 35)
+    }
+
+    @Test
+    fun `Brisbane in winter reaches night soon after the early sunset`() {
+        val zone = ZoneId.of("Australia/Brisbane")
+        val solar = SkyClock.solarDay(LocalDate.of(2027, 7, 1), SkyClock.placeForZone(zone.id), zone)
+        assertNotNull(solar)
+        assertEquals(SkyPhase.DAY, SkyClock.moment(LocalTime.of(12, 0), solar).phase)
+        assertEquals(SkyPhase.DUSK, SkyClock.moment(LocalTime.of(17, 15), solar).phase)
+        assertEquals(SkyPhase.NIGHT, SkyClock.moment(LocalTime.of(18, 0), solar).phase)
+        assertTrue(solar!!.sunsetMinute in (16 * 60 + 50)..(17 * 60 + 20))
+        assertTrue(solar.civilDuskMinute < 18 * 60)
+    }
+
+    @Test
     fun `Australia Brisbane resolves to Brisbane`() {
         val place = SkyClock.placeForZone("Australia/Brisbane")
         assertEquals(-27.4698, place.latitude, 0.001)

@@ -16,6 +16,10 @@ data class SkyPlace(val latitude: Double, val longitude: Double)
 data class SolarDay(
     val sunriseMinute: Int,
     val sunsetMinute: Int,
+    /** Civil dawn: sun 6° below the horizon, before sunrise. */
+    val civilDawnMinute: Int = sunriseMinute - 30,
+    /** Civil dusk: sun 6° below the horizon, after sunset. Night begins here. */
+    val civilDuskMinute: Int = sunsetMinute + 30,
 )
 
 data class SkyMoment(
@@ -47,10 +51,13 @@ object SkyClock {
     }
 
     fun solarDay(date: LocalDate, place: SkyPlace, zone: ZoneId): SolarDay? {
-        val sunrise = eventMinute(date, place, zone, rising = true) ?: return null
-        val sunset = eventMinute(date, place, zone, rising = false) ?: return null
+        val sunrise = eventMinute(date, place, zone, rising = true, zenith = 90.833) ?: return null
+        val sunset = eventMinute(date, place, zone, rising = false, zenith = 90.833) ?: return null
+        val civilDawn = eventMinute(date, place, zone, rising = true, zenith = 96.0) ?: return null
+        val civilDusk = eventMinute(date, place, zone, rising = false, zenith = 96.0) ?: return null
         if (sunset <= sunrise) return null
-        return SolarDay(sunrise, sunset)
+        if (civilDusk <= sunset || civilDawn >= sunrise) return null
+        return SolarDay(sunrise, sunset, civilDawn, civilDusk)
     }
 
     fun moment(time: LocalTime, solar: SolarDay?): SkyMoment {
@@ -69,10 +76,10 @@ object SkyClock {
     }
 
     private fun solarMoment(minute: Int, solar: SolarDay): SkyMoment {
-        val dawnStart = solar.sunriseMinute - 90
+        val dawnStart = solar.civilDawnMinute
         val dawnEnd = solar.sunriseMinute + 60
         val duskStart = solar.sunsetMinute - 60
-        val duskEnd = solar.sunsetMinute + 90
+        val duskEnd = solar.civilDuskMinute
         val phase = when {
             minute in dawnStart until dawnEnd -> SkyPhase.DAWN
             minute in dawnEnd until duskStart -> SkyPhase.DAY
@@ -158,7 +165,13 @@ object SkyClock {
     /**
      * Sunrise or sunset as minutes from local midnight. NOAA solar approximation.
      */
-    private fun eventMinute(date: LocalDate, place: SkyPlace, zone: ZoneId, rising: Boolean): Int? {
+    private fun eventMinute(
+        date: LocalDate,
+        place: SkyPlace,
+        zone: ZoneId,
+        rising: Boolean,
+        zenith: Double,
+    ): Int? {
         val day = date.dayOfYear
         val gamma = 2.0 * PI / 365.0 * (day - 1)
         val eqTime = 229.18 * (
@@ -170,7 +183,7 @@ object SkyClock {
             0.002697 * cos(3 * gamma) + 0.00148 * sin(3 * gamma)
         val lat = Math.toRadians(place.latitude)
         val hourAngle = acos(
-            (cos(Math.toRadians(90.833)) / (cos(lat) * cos(decl)) - tan(lat) * tan(decl))
+            (cos(Math.toRadians(zenith)) / (cos(lat) * cos(decl)) - tan(lat) * tan(decl))
                 .coerceIn(-1.0, 1.0),
         )
         if (hourAngle.isNaN()) return null
