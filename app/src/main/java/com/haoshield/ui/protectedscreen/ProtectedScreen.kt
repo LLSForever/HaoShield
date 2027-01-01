@@ -180,6 +180,14 @@ fun ProtectedScreen(
         // the still centre sits a little higher, so the names under the incense, End, and the
         // music mark each keep their own paper.
         val compact = maxWidth < 400.dp || maxHeight < 740.dp
+        LotusOnWater(
+            elapsedMillis = uiState.elapsedMillis,
+            resting = resting,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = stillness },
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -249,16 +257,8 @@ fun ProtectedScreen(
                     .graphicsLayer { alpha = stillness },
             )
 
-            LotusOnWater(
-                elapsedMillis = uiState.elapsedMillis,
-                resting = resting,
-                modifier = Modifier
-                    .padding(top = HaoTheme.spacing.sm)
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .homeNavTrack(HaoTheme.spacing.xl)
-                    .graphicsLayer { alpha = stillness },
-            )
+            // The drawing sits on the full screen, behind the hints, so it can fade into the paper.
+            Spacer(modifier = Modifier.weight(1f))
 
             // Shield sessions still say how they end, low on the page. Software sessions keep
             // that ending in the top-left corner, out of the thumb's way.
