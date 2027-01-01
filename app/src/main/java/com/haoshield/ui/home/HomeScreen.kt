@@ -106,6 +106,7 @@ fun HomeScreen(
     val launcherState by launcherViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var searchRequest by remember { mutableIntStateOf(0) }
+    var homeShown by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -115,7 +116,10 @@ fun HomeScreen(
     }
 
     LaunchedEffect(updateViewModel) { updateViewModel.onAppOpened() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { updateViewModel.onResume() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        updateViewModel.onResume()
+        homeShown += 1
+    }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -352,6 +356,7 @@ fun HomeScreen(
                 state = launcherState,
                 viewModel = launcherViewModel,
                 openSearchRequest = searchRequest,
+                homeShown = homeShown,
             )
         }
     }
