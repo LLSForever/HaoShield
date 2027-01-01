@@ -12,7 +12,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -35,6 +36,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.haoshield.data.launcher.InkIconCache
 import com.haoshield.data.launcher.stoneFill
 import com.haoshield.domain.launcher.FanGeometry
+import com.haoshield.domain.launcher.PebblePlacement
 import com.haoshield.ui.theme.LocalHaoIsDark
 import com.haoshield.ui.theme.NotoSerif
 import kotlin.math.cos
@@ -87,14 +91,31 @@ fun InkFan(
     var fadeFrom by remember { mutableFloatStateOf(0f) }
     var bitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-        val scale = (maxWidth.value / 408f).coerceIn(0.82f, 1.15f)
-        val pivotX = with(density) { (maxWidth / 2).toPx() }
-        val bottomGap = with(density) { (57.3f * scale).dp.toPx() }
-        val nav = 0f
-        val pivotY = with(density) { maxHeight.toPx() } - bottomGap - nav
-        val stoneR = with(density) { (28f * scale).dp.toPx() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val navBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
+        val place = PebblePlacement.place(
+            widthPx = constraints.maxWidth.toFloat(),
+            heightPx = constraints.maxHeight.toFloat(),
+            density = density.density,
+            navigationBarBottomPx = navBottom,
+        ) ?: return@BoxWithConstraints
+        val scale = place.scale
+        val pivotX = place.pivotX
+        val pivotY = place.pivotY
+        val stoneR = place.stoneRadius
         val sizePx = with(density) { (48f * scale).dp.toPx() }.toInt().coerceAtLeast(48)
+
+        // Coming back to Home folds the fan at once, so a launch or a cancel cannot leave it
+        // half open, and the resting stone is what the next show draws.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            open = false
+            selected = -1
+            shown = -1
+            previous = -1
+            iconAlpha = 0f
+            fadeFrom = 0f
+            scope.launch { widths.forEach { it.snapTo(0f) } }
+        }
 
         LaunchedEffect(panels.map { it.app.key }, night, sizePx) {
             icons.prepare(panels.map { it.app }, night, sizePx)

@@ -90,9 +90,19 @@ fun LauncherOverlay(
     state: LauncherUiState,
     viewModel: LauncherViewModel,
     openSearchRequest: Int,
+    homeShown: Int = 0,
 ) {
     var mode by remember { mutableStateOf(OverlayMode.Rest) }
     var menuFor by remember { mutableStateOf<LauncherApp?>(null) }
+
+    // Every return to Home puts the resting stone back, even if the list was left open.
+    LaunchedEffect(homeShown) {
+        if (homeShown > 0) {
+            viewModel.clearQuery()
+            menuFor = null
+            mode = OverlayMode.Rest
+        }
+    }
 
     LaunchedEffect(openSearchRequest) {
         if (openSearchRequest > 0) {
