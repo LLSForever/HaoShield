@@ -186,9 +186,6 @@ fun ProtectedScreen(
         // the still centre sits a little higher, so the names under the incense, End, and the
         // music mark each keep their own paper.
         val compact = maxWidth < 400.dp || maxHeight < 740.dp
-        val incenseWidth = if (compact) 120.dp else 156.dp
-        val incenseHeight = if (compact) 180.dp else 234.dp
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -233,26 +230,6 @@ fun ProtectedScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                // Incense below the clock — time passing without being counted. Faint, and it
-                // withdraws with the rest of the still centre while an intention is written.
-                // The burner is the screen's one picture. On a short or narrow phone it sits
-                // nearer its drawn 120×180 size, so the names below it and the bottom controls
-                // keep a clear margin of paper around it.
-                Image(
-                    painter = painterResource(R.drawable.ill_session_incense),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(top = if (compact) HaoTheme.spacing.md else HaoTheme.spacing.lg)
-                        .size(width = incenseWidth, height = incenseHeight),
-                    contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.tint(HaoTheme.colors.inkFaint),
-                )
-
-                RestHint(
-                    visible = showRestHint,
-                    modifier = Modifier.padding(top = HaoTheme.spacing.sm),
-                )
-
                 PracticeDock(
                     onRead = onNavigateToReader,
                     onGong = onNavigateToGong,
@@ -272,8 +249,23 @@ fun ProtectedScreen(
                 )
             }
 
-            // Open water below the still centre. The intention field fades in over this room
-            // rather than growing the column and lifting the incense.
+            RestHint(
+                visible = showRestHint,
+                modifier = Modifier
+                    .padding(top = HaoTheme.spacing.sm)
+                    .graphicsLayer { alpha = stillness },
+            )
+
+            LotusOnWater(
+                elapsedMillis = uiState.elapsedMillis,
+                resting = resting,
+                modifier = Modifier
+                    .padding(top = HaoTheme.spacing.md)
+                    .graphicsLayer { alpha = stillness },
+            )
+
+            // Open water below the lotus. The intention field fades in over this room
+            // rather than growing the column and lifting the drawing.
             Spacer(modifier = Modifier.weight(if (compact) 0.48f else 0.35f))
 
             // Shield sessions still say how they end, low on the page. Software sessions keep

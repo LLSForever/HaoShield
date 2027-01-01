@@ -258,6 +258,7 @@ class ProtectedScreenViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         formattedElapsedTime = ProtectedTimeFormatter.format(sessionState.elapsedMillis),
+                        elapsedMillis = sessionState.elapsedMillis,
                         sessionMode = sessionState.session.mode,
                         isSessionActive = true,
                         isEndingSession = false,
