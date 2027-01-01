@@ -84,12 +84,12 @@ fun HomeScreenSettingsSection(showHeading: Boolean = true) {
             Text(
                 text = when {
                     offered && chosen ->
-                        "Home opens on the temple, with your apps one step away. Turn this off " +
+                        "Home opens on the temple. Hold the edge for apps. Turn this off " +
                             "to go back to your usual home screen."
                     offered ->
                         "Not chosen yet. Your phone asks which home screen to use."
                     else ->
-                        "Optional. Home opens on the temple, with a quiet list of your apps. You " +
+                        "Optional. Home opens on the temple, with apps resting in the edge. You " +
                             "can go back to your usual home screen at any time."
                 },
                 style = HaoTheme.type.caption,

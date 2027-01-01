@@ -2,7 +2,9 @@ package com.haoshield.data.launcher
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.LauncherApps
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -78,6 +80,13 @@ class InstalledApps @Inject constructor(
     /** The phone's own page for the app, where it can be stopped, cleared or uninstalled. */
     fun openDetails(app: LaunchableApp): Boolean = runCatching {
         launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
+    }.isSuccess
+
+    /** Asks Android to uninstall the app. The person still confirms on the system screen. */
+    fun requestUninstall(app: LaunchableApp): Boolean = runCatching {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }.isSuccess
 
     private fun load(): List<LaunchableApp> {
