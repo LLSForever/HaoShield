@@ -159,9 +159,13 @@ fun HomeScreen(
     }
 
     val zone = remember { ZoneId.systemDefault() }
-    val place = remember { readSkyPlace(context) }
+    var place by remember { mutableStateOf(readSkyPlace(context)) }
     val solar = remember(now.toLocalDate(), place) { SkyClock.solarDay(now.toLocalDate(), place, zone) }
     val sky = SkyClock.moment(now.toLocalTime(), solar)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        now = LocalDateTime.now()
+        place = readSkyPlace(context)
+    }
     val is24 = DateFormat.is24HourFormat(context)
     val clockText = now.toLocalTime().format(
         DateTimeFormatter.ofPattern(if (is24) "H:mm" else "h:mm"),
