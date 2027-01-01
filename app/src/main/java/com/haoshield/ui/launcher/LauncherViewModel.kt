@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.blocking.SoftBlockGate
 import com.haoshield.data.blocking.SoftBlockPreferencesDataStore
-import com.haoshield.data.launcher.BubbleSide
+import com.haoshield.data.launcher.InkIconCache
 import com.haoshield.data.launcher.InstalledApps
 import com.haoshield.data.launcher.LaunchableApp
 import com.haoshield.data.launcher.LauncherPreferencesDataStore
@@ -38,7 +38,6 @@ data class LauncherUiState(
     val query: String = "",
     val searchFavourites: List<LauncherApp> = emptyList(),
     val searchOthers: List<LauncherApp> = emptyList(),
-    val bubbleSide: BubbleSide = BubbleSide.RIGHT,
     val quietLine: Boolean = true,
 )
 
@@ -46,7 +45,6 @@ private data class PrefBundle(
     val apps: List<LaunchableApp>,
     val favourites: List<String>,
     val hidden: Set<String>,
-    val side: BubbleSide,
     val quiet: Boolean,
 )
 
@@ -62,6 +60,7 @@ private data class BlockBundle(
 @HiltViewModel
 class LauncherViewModel @Inject constructor(
     private val installedApps: InstalledApps,
+    val icons: InkIconCache,
     private val prefs: LauncherPreferencesDataStore,
     sessionManager: SessionManager,
     blockingRepository: BlockingRepository,
@@ -69,6 +68,12 @@ class LauncherViewModel @Inject constructor(
     private val softPasses: SoftBlockPreferencesDataStore,
     private val clock: Clock,
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch {
+            installedApps.observe().collect { icons.clear() }
+        }
+    }
 
     private val query = MutableStateFlow("")
     private val softSocial = MutableStateFlow<Set<String>>(emptySet())
@@ -78,10 +83,9 @@ class LauncherViewModel @Inject constructor(
         installedApps.observe(),
         prefs.observeFavourites(),
         prefs.observeHidden(),
-        prefs.observeBubbleSide(),
         prefs.observeQuietLine(),
-    ) { apps, favourites, hidden, side, quiet ->
-        PrefBundle(apps, favourites, hidden, side, quiet)
+    ) { apps, favourites, hidden, quiet ->
+        PrefBundle(apps, favourites, hidden, quiet)
     }
 
     private val blockBundle = combine(
@@ -173,10 +177,6 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
-    fun setBubbleSide(side: BubbleSide) {
-        viewModelScope.launch { prefs.setBubbleSide(side) }
-    }
-
     fun setQuietLine(shown: Boolean) {
         viewModelScope.launch { prefs.setQuietLine(shown) }
     }
@@ -218,7 +218,6 @@ class LauncherViewModel @Inject constructor(
             query = block.query,
             searchFavourites = search.favourites.map { wrap(it, true) },
             searchOthers = search.others.map { wrap(it, false) },
-            bubbleSide = pref.side,
             quietLine = pref.quiet,
         )
     }
