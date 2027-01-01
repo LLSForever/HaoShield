@@ -15,10 +15,13 @@ release, so a merge to `main` reaches the phone with a tap or two.
 
 ## What happens on Update
 
-1. The app downloads `haoshield-debug.apk` from the release into its own cache.
-2. It checks the download against `build-info.txt`: same size, same SHA-256, the same app,
-   a higher build number, and signed with the same key as the copy on the phone.
-3. It hands the APK to Android's package installer, which shows its own screen to confirm.
+1. The app reads `build-info.txt` again, so Update and Try again use the release as it is now.
+2. It downloads `haoshield-debug.apk` from the release into its own cache.
+3. It checks the download against that fresh `build-info.txt`: same size, same SHA-256, the same app,
+   a higher build number, and signed with the same key as the copy on the phone. If the size or
+   the hash does not match, it reads `build-info.txt` once more and, when the release has changed,
+   downloads again.
+4. It hands the APK to Android's package installer, which shows its own screen to confirm.
    The first time, Android asks you to let Hǎo Shield "install unknown apps"; the line on
    Home or in Settings takes you there with **Allow**, and the update carries on when you
    come back.
