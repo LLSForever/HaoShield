@@ -1,6 +1,7 @@
 package com.haoshield.ui.launcher
 
 import android.content.ActivityNotFoundException
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -9,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,13 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -59,18 +65,27 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.haoshield.data.launcher.BubbleSide
 import com.haoshield.data.launcher.HomeScreenRole
-import com.haoshield.domain.launcher.LauncherCatalog
+import com.haoshield.domain.launcher.HoldBand
+import com.haoshield.domain.launcher.LauncherScrub
 import com.haoshield.ui.theme.HaoMotion
 import com.haoshield.ui.theme.HaoTheme
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class OverlayMode { Rest, Hold, Browse, Search }
 
-private enum class ScrubBand { Favourites, Others }
+private val STRIP_WIDTH = 156.dp
+private val ROW_HEIGHT = 44.dp
+private val STRIP_ROWS = 7
+private const val EMPTY_HINT = "Tap the bubble, then long-press an app to add favourites"
 
 /**
  * The home-screen bubble: a faint half-disc on the edge. Hold fans favourites, a flick opens
@@ -83,11 +98,26 @@ fun LauncherOverlay(
     openSearchRequest: Int,
 ) {
     var mode by remember { mutableStateOf(OverlayMode.Rest) }
+    var band by remember { mutableStateOf(HoldBand.FAVOURITES) }
     var scrubIndex by remember { mutableIntStateOf(0) }
-    var scrubBand by remember { mutableStateOf(ScrubBand.Favourites) }
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    var scroll by remember { mutableFloatStateOf(0f) }
+    var stripTop by remember { mutableFloatStateOf(0f) }
+    var stripBottom by remember { mutableFloatStateOf(0f) }
+    var holding by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<LauncherApp?>(null) }
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val right = state.bubbleSide == BubbleSide.RIGHT
+    val rowPx = with(density) { ROW_HEIGHT.toPx() }
+    val edgePx = with(density) { 56.dp.toPx() }
+
+    val holdApps = when (band) {
+        HoldBand.FAVOURITES -> state.favourites
+        HoldBand.OTHERS -> state.others
+        HoldBand.EMPTY_HINT -> emptyList()
+    }
+    val rowCount = LauncherScrub.rowCount(band, state.favourites.size, state.others.size)
 
     LaunchedEffect(openSearchRequest) {
         if (openSearchRequest > 0) {
@@ -99,35 +129,80 @@ fun LauncherOverlay(
     BackHandler(enabled = mode != OverlayMode.Rest) {
         viewModel.clearQuery()
         menuFor = null
+        holding = false
         mode = OverlayMode.Rest
     }
 
-    val holdApps = when (scrubBand) {
-        ScrubBand.Favourites -> state.favourites
-        ScrubBand.Others -> state.others
+    LaunchedEffect(holding, band, rowCount) {
+        if (!holding) return@LaunchedEffect
+        var last = System.nanoTime()
+        while (holding) {
+            delay(16)
+            val now = System.nanoTime()
+            val dt = (now - last) / 1_000_000_000f
+            last = now
+            val maxScroll = ((rowCount - STRIP_ROWS).coerceAtLeast(0)) * rowPx
+            val speed = LauncherScrub.edgeSpeed(fingerY, stripTop, stripBottom, edgePx, 900f)
+            if (speed != 0f && maxScroll > 0f) {
+                scroll = (scroll + speed * dt).coerceIn(0f, maxScroll)
+            }
+            val proposed = LauncherScrub.rowAt(fingerY, stripBottom, scroll, rowPx, rowCount)
+            val next = LauncherScrub.settle(
+                current = scrubIndex,
+                proposed = proposed,
+                fingerY = fingerY,
+                stripBottom = stripBottom,
+                scroll = scroll,
+                rowHeight = rowPx,
+                hysteresis = rowPx * 0.18f,
+            )
+            if (next != scrubIndex) {
+                scrubIndex = next
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            val nextBand = LauncherScrub.bandAfterSlide(band, fingerY, stripTop, state.favourites.size)
+            if (nextBand != band) {
+                band = nextBand
+                scrubIndex = 0
+                scroll = 0f
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
     }
-    val current = holdApps.getOrNull(scrubIndex)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (mode == OverlayMode.Browse || mode == OverlayMode.Search) {
+        if (mode == OverlayMode.Hold || mode == OverlayMode.Browse || mode == OverlayMode.Search) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(HaoTheme.colors.paper.copy(alpha = 0.28f))
-                    .clickable {
-                        viewModel.clearQuery()
-                        menuFor = null
-                        mode = OverlayMode.Rest
-                    },
+                    .background(HaoTheme.colors.paper.copy(alpha = if (mode == OverlayMode.Hold) 0.46f else 0.28f))
+                    .then(
+                        if (mode != OverlayMode.Hold) {
+                            Modifier.clickable {
+                                viewModel.clearQuery()
+                                menuFor = null
+                                mode = OverlayMode.Rest
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
         }
 
-        if (mode == OverlayMode.Hold && current != null) {
+        if (mode == OverlayMode.Hold) {
             HoldStrip(
                 apps = holdApps,
+                hint = band == HoldBand.EMPTY_HINT,
                 index = scrubIndex,
-                band = scrubBand,
+                scroll = scroll,
+                band = band,
                 right = right,
+                letterVisible = holding && band == HoldBand.OTHERS,
+                onBounds = { top, bottom ->
+                    stripTop = top
+                    stripBottom = bottom
+                },
             )
         }
 
@@ -174,52 +249,21 @@ fun LauncherOverlay(
                 viewModel.clearQuery()
                 mode = OverlayMode.Browse
             },
-            onHoldStart = {
-                scrubBand = if (state.favourites.isNotEmpty()) ScrubBand.Favourites else ScrubBand.Others
+            onHoldStart = { y ->
+                band = LauncherScrub.startBand(state.favourites.size)
                 scrubIndex = 0
+                scroll = 0f
+                fingerY = y
+                holding = true
                 mode = OverlayMode.Hold
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             },
-            onHoldMove = { dy, backOnBubble ->
-                if (backOnBubble) {
-                    scrubIndex = -1
-                    return@EdgeBubble
-                }
-                if (scrubIndex < 0) scrubIndex = 0
-                val step = 56f
-                if (abs(dy) < step) return@EdgeBubble
-                val dir = if (dy < 0) 1 else -1
-                val favCount = state.favourites.size
-                if (scrubBand == ScrubBand.Favourites) {
-                    val next = scrubIndex + dir
-                    when {
-                        next >= favCount -> {
-                            scrubBand = ScrubBand.Others
-                            scrubIndex = 0
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        next >= 0 -> {
-                            scrubIndex = next
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                } else {
-                    val next = (scrubIndex + dir).coerceIn(0, (state.others.size - 1).coerceAtLeast(0))
-                    if (next != scrubIndex) {
-                        val prevLetter = state.others.getOrNull(scrubIndex)?.app?.label?.firstOrNull()?.uppercaseChar()
-                        scrubIndex = next
-                        val letter = state.others.getOrNull(scrubIndex)?.app?.label?.firstOrNull()?.uppercaseChar()
-                        if (letter != prevLetter) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                    if (dir < 0 && scrubIndex == 0 && favCount > 0 && dy > 0) {
-                        scrubBand = ScrubBand.Favourites
-                        scrubIndex = favCount - 1
-                    }
-                }
+            onHoldMove = { y, backOnBubble ->
+                fingerY = y
+                if (backOnBubble) scrubIndex = -1
             },
             onHoldEnd = { cancelled ->
+                holding = false
                 val chosen = holdApps.getOrNull(scrubIndex)
                 mode = OverlayMode.Rest
                 if (!cancelled && chosen != null && scrubIndex >= 0) {
@@ -239,8 +283,8 @@ private fun EdgeBubble(
     right: Boolean,
     held: Boolean,
     onTap: () -> Unit,
-    onHoldStart: () -> Unit,
-    onHoldMove: (dy: Float, backOnBubble: Boolean) -> Unit,
+    onHoldStart: (fingerY: Float) -> Unit,
+    onHoldMove: (fingerY: Float, backOnBubble: Boolean) -> Unit,
     onHoldEnd: (cancelled: Boolean) -> Unit,
     onFlickUp: () -> Unit,
 ) {
@@ -249,6 +293,7 @@ private fun EdgeBubble(
         animationSpec = tween(HaoMotion.QUICK),
         label = "bubble",
     )
+    var originY by remember { mutableFloatStateOf(0f) }
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -256,6 +301,7 @@ private fun EdgeBubble(
                 .navigationBarsPadding()
                 .padding(bottom = 72.dp)
                 .size(width = 28.dp, height = 72.dp)
+                .onGloballyPositioned { originY = it.positionInWindow().y }
                 .semantics {
                     role = Role.Button
                     contentDescription = "Apps. Tap to browse. Hold to open favourites."
@@ -265,7 +311,6 @@ private fun EdgeBubble(
                         val down = awaitFirstDown()
                         val start = down.position
                         var travelled = 0f
-                        var heldNow = false
                         val hold = withTimeoutOrNull(280) {
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -276,19 +321,15 @@ private fun EdgeBubble(
                             "hold"
                         }
                         if (hold == null) {
-                            heldNow = true
-                            onHoldStart()
-                            var lastY = start.y
+                            onHoldStart(originY + start.y)
                             var cancelled = false
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.first()
-                                val dy = change.position.y - lastY
-                                lastY = change.position.y
                                 val back = abs(change.position.x - start.x) < 48f &&
                                     abs(change.position.y - start.y) < 48f
                                 cancelled = back
-                                onHoldMove(dy, back)
+                                onHoldMove(originY + change.position.y, back)
                                 if (!change.pressed) break
                             }
                             onHoldEnd(cancelled)
@@ -313,68 +354,120 @@ private fun EdgeBubble(
 @Composable
 private fun HoldStrip(
     apps: List<LauncherApp>,
+    hint: Boolean,
     index: Int,
-    band: ScrubBand,
+    scroll: Float,
+    band: HoldBand,
     right: Boolean,
+    letterVisible: Boolean,
+    onBounds: (top: Float, bottom: Float) -> Unit,
 ) {
+    val density = LocalDensity.current
+    val rowPx = with(density) { ROW_HEIGHT.toPx() }
+    val stripHeight = ROW_HEIGHT * STRIP_ROWS
+    val letterAlpha by animateFloatAsState(
+        targetValue = if (letterVisible) 1f else 0f,
+        animationSpec = tween(HaoMotion.QUICK),
+        label = "letter",
+    )
     val current = apps.getOrNull(index)
+    val letter = current?.let { LauncherScrub.letterFor(it.app.label) }.orEmpty()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .semantics { contentDescription = "App strip" },
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .align(if (right) Alignment.BottomEnd else Alignment.BottomStart)
                 .navigationBarsPadding()
                 .padding(bottom = 120.dp)
-                .width(168.dp)
-                .background(HaoTheme.colors.paper.copy(alpha = 0.72f))
-                .padding(vertical = HaoTheme.spacing.md, horizontal = HaoTheme.spacing.sm),
-            horizontalAlignment = if (right) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .width(STRIP_WIDTH)
+                .height(stripHeight)
+                .onGloballyPositioned {
+                    val top = it.positionInWindow().y
+                    onBounds(top, top + it.size.height)
+                },
         ) {
-            val windowStart = (index - 3).coerceAtLeast(0)
-            apps.drop(windowStart).take(7).forEachIndexed { offset, item ->
-                val i = windowStart + offset
-                val selected = i == index
+            val frost = HaoTheme.colors.paper.copy(alpha = 0.88f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(18.dp) else Modifier)
+                    .background(frost),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(HaoTheme.colors.paper.copy(alpha = 0.88f)),
+            )
+            if (hint) {
                 Text(
-                    text = displayName(item),
-                    style = if (selected) HaoTheme.type.body else HaoTheme.type.caption,
-                    color = when {
-                        item.faded -> HaoTheme.colors.inkSoft.copy(alpha = 0.42f)
-                        selected -> HaoTheme.colors.ink
-                        else -> HaoTheme.colors.inkSoft
-                    },
+                    text = EMPTY_HINT,
+                    style = HaoTheme.type.caption,
+                    color = HaoTheme.colors.inkSoft,
+                    textAlign = if (right) TextAlign.End else TextAlign.Start,
                     modifier = Modifier
-                        .alpha(if (selected) 1f else 0.86f)
-                        .then(if (selected) Modifier.padding(vertical = 4.dp) else Modifier),
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
                 )
+            } else {
+                // Row 0 sits at the bottom. Scroll lifts later rows into view.
+                apps.forEachIndexed { i, item ->
+                    val selected = i == index
+                    val yFromBottom = i * rowPx - scroll
+                    val y = with(density) { (stripHeight.toPx() - rowPx - yFromBottom).toDp() }
+                    Text(
+                        text = displayName(item),
+                        style = if (selected) HaoTheme.type.body else HaoTheme.type.caption,
+                        color = when {
+                            item.faded -> HaoTheme.colors.inkSoft.copy(alpha = 0.42f)
+                            selected -> HaoTheme.colors.ink
+                            else -> HaoTheme.colors.inkSoft
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = if (right) TextAlign.End else TextAlign.Start,
+                        modifier = Modifier
+                            .align(if (right) Alignment.TopEnd else Alignment.TopStart)
+                            .offset { IntOffset(0, with(density) { y.toPx() }.roundToInt()) }
+                            .width(STRIP_WIDTH)
+                            .height(ROW_HEIGHT)
+                            .padding(horizontal = 10.dp, vertical = if (selected) 8.dp else 12.dp)
+                            .alpha(if (selected) 1f else 0.9f),
+                    )
+                }
             }
         }
-        if (band == ScrubBand.Others && current != null) {
-            val letter = current.app.label.firstOrNull()?.uppercaseChar()?.toString().orEmpty()
-            Text(
-                text = letter,
-                style = HaoTheme.type.display,
-                color = HaoTheme.colors.ink,
-                modifier = Modifier
-                    .align(if (right) Alignment.CenterEnd else Alignment.CenterStart)
-                    .padding(horizontal = 176.dp),
-            )
-        }
-        if (current != null) {
-            Text(
-                text = displayName(current),
-                style = HaoTheme.type.heading,
-                color = if (current.faded) HaoTheme.colors.inkSoft.copy(alpha = 0.5f) else HaoTheme.colors.ink,
+
+        if (letter.isNotEmpty() && letterAlpha > 0.01f && band == HoldBand.OTHERS) {
+            val selectedFromBottom = index * rowPx - scroll
+            val letterY = with(density) {
+                (stripHeight.toPx() - rowPx - selectedFromBottom + rowPx / 2f - 16.dp.toPx())
+            }
+            Box(
                 modifier = Modifier
                     .align(if (right) Alignment.BottomEnd else Alignment.BottomStart)
                     .navigationBarsPadding()
-                    .padding(bottom = 168.dp, start = 24.dp, end = 24.dp)
-                    .background(HaoTheme.colors.paperRaised.copy(alpha = 0.9f), HaoTheme.shapes.card)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+                    .padding(bottom = 120.dp)
+                    .offset {
+                        val inward = with(density) { (STRIP_WIDTH + 8.dp).toPx() }.roundToInt()
+                        IntOffset(if (right) -inward else inward, letterY.roundToInt())
+                    }
+                    .size(32.dp)
+                    .alpha(letterAlpha)
+                    .background(HaoTheme.colors.paperRaised.copy(alpha = 0.94f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = letter,
+                    style = HaoTheme.type.caption,
+                    color = HaoTheme.colors.ink,
+                )
+            }
         }
     }
 }
