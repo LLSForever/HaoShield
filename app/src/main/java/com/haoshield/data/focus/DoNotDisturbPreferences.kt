@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,9 +51,34 @@ class DoNotDisturbPreferences @Inject constructor(
         dataStore.edit { it[Keys.LEGACY_APPLIED] = applied }
     }
 
+    suspend fun saveLegacyState(filter: Int, categories: Int, callSenders: Int, messageSenders: Int, effects: Int) {
+        dataStore.edit {
+            it[Keys.LEGACY_FILTER] = filter
+            it[Keys.LEGACY_CATEGORIES] = categories
+            it[Keys.LEGACY_CALLS] = callSenders
+            it[Keys.LEGACY_MESSAGES] = messageSenders
+            it[Keys.LEGACY_EFFECTS] = effects
+        }
+    }
+
+    suspend fun legacyFilter(): Int? = dataStore.data.first()[Keys.LEGACY_FILTER]
+
+    suspend fun legacyCategories(): Int = dataStore.data.first()[Keys.LEGACY_CATEGORIES] ?: 0
+
+    suspend fun legacyCalls(): Int = dataStore.data.first()[Keys.LEGACY_CALLS] ?: 0
+
+    suspend fun legacyMessages(): Int = dataStore.data.first()[Keys.LEGACY_MESSAGES] ?: 0
+
+    suspend fun legacyEffects(): Int = dataStore.data.first()[Keys.LEGACY_EFFECTS] ?: 0
+
     private object Keys {
         val ENABLED = booleanPreferencesKey("do_not_disturb_enabled")
         val RULE_ID = stringPreferencesKey("do_not_disturb_rule_id")
         val LEGACY_APPLIED = booleanPreferencesKey("do_not_disturb_legacy_applied")
+        val LEGACY_FILTER = intPreferencesKey("do_not_disturb_legacy_filter")
+        val LEGACY_CATEGORIES = intPreferencesKey("do_not_disturb_legacy_categories")
+        val LEGACY_CALLS = intPreferencesKey("do_not_disturb_legacy_calls")
+        val LEGACY_MESSAGES = intPreferencesKey("do_not_disturb_legacy_messages")
+        val LEGACY_EFFECTS = intPreferencesKey("do_not_disturb_legacy_effects")
     }
 }
