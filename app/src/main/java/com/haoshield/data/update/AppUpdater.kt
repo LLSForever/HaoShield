@@ -14,6 +14,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import com.haoshield.BuildConfig
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.update.TestBuild
+import com.haoshield.domain.update.UpdateDownloadRetry
 import com.haoshield.domain.update.UpdatePolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -39,6 +41,9 @@ sealed interface UpdateState {
     /** Nothing looked at yet since the app opened. */
     data object Idle : UpdateState
     data object Checking : UpdateState
+
+    /** The download did not match, and the release is being read again. */
+    data object CheckingAgain : UpdateState
     data class UpToDate(val latest: TestBuild?) : UpdateState
     data class Available(val build: TestBuild) : UpdateState
     data class Downloading(val build: TestBuild, val fraction: Float) : UpdateState
@@ -112,11 +117,9 @@ class AppUpdater @Inject constructor(
         val before = _state.value
         _state.value = UpdateState.Checking
         try {
-            val text = withContext(Dispatchers.IO) {
-                String(fetchSmall(TestBuildRelease.BUILD_INFO_URL), Charsets.UTF_8)
-            }
-            val build = TestBuild.parse(text) ?: throw IOException("The release has no build details yet")
-            preferences.recordCheck(System.currentTimeMillis(), text)
+            val fetched = withContext(Dispatchers.IO) { fetchBuildInfo() }
+            val build = TestBuild.parse(fetched.text) ?: throw IOException("The release has no build details yet")
+            preferences.recordCheck(System.currentTimeMillis(), fetched.text)
             _state.value = if (UpdatePolicy.isNewer(installedVersionCode, build)) {
                 UpdateState.Available(build)
             } else {
@@ -166,43 +169,100 @@ class AppUpdater @Inject constructor(
         if (canInstall()) update(waiting.build)
     }
 
-    /** Download, check and hand to Android's installer. */
+    /** Download, check and hand to Android's installer. The build details are read again first. */
     fun update(build: TestBuild) {
         if (!enabled || work?.isActive == true) return
-        if (!UpdatePolicy.sameSigner(installedSigners(), build.signerSha256)) {
-            _state.value = UpdateState.SignedDifferently(build)
-            return
-        }
-        if (!canInstall()) {
-            _state.value = UpdateState.NeedsInstallPermission(build)
-            return
-        }
         work = scope.launch {
+            var current = build
             try {
-                val apk = download(build)
-                val archive = withContext(Dispatchers.IO) { readArchive(apk) }
-                    ?: throw IOException("The download isn't a readable app")
-                if (archive.packageName != context.packageName) throw IOException("The download is another app")
-                if (PackageInfoCompat.getLongVersionCode(archive) <= installedVersionCode) {
-                    throw IOException("The download is no newer than this build")
-                }
-                if (!UpdatePolicy.sameSigner(installedSigners(), archiveSigner(archive))) {
-                    apk.delete()
-                    _state.value = UpdateState.SignedDifferently(build)
+                // Try again and Update both come through here. The copy on screen may be from
+                // an earlier look, taken before the release was replaced.
+                current = refreshForUpdate() ?: return@launch
+                if (!UpdatePolicy.sameSigner(installedSigners(), current.signerSha256)) {
+                    _state.value = UpdateState.SignedDifferently(current)
                     return@launch
                 }
-                _state.value = UpdateState.Installing(build)
-                withContext(Dispatchers.IO) { handToInstaller(apk) }
+                if (!canInstall()) {
+                    _state.value = UpdateState.NeedsInstallPermission(current)
+                    return@launch
+                }
+                var retried = false
+                while (true) {
+                    try {
+                        val apk = download(current)
+                        val archive = withContext(Dispatchers.IO) { readArchive(apk) }
+                            ?: throw IOException("The download isn't a readable app")
+                        if (archive.packageName != context.packageName) {
+                            throw IOException("The download is another app")
+                        }
+                        if (PackageInfoCompat.getLongVersionCode(archive) <= installedVersionCode) {
+                            throw IOException("The download is no newer than this build")
+                        }
+                        if (!UpdatePolicy.sameSigner(installedSigners(), archiveSigner(archive))) {
+                            apk.delete()
+                            _state.value = UpdateState.SignedDifferently(current)
+                            return@launch
+                        }
+                        _state.value = UpdateState.Installing(current)
+                        withContext(Dispatchers.IO) { handToInstaller(apk) }
+                        return@launch
+                    } catch (e: ReleaseMismatch) {
+                        _state.value = UpdateState.CheckingAgain
+                        val fetched = withContext(Dispatchers.IO) { runCatching { fetchBuildInfo() }.getOrNull() }
+                        val fresh = fetched?.text?.let(TestBuild::parse)
+                        if (fetched != null && fresh != null) {
+                            preferences.recordCheck(System.currentTimeMillis(), fetched.text)
+                        }
+                        when (
+                            val decision = UpdateDownloadRetry.afterMismatch(
+                                attempted = current,
+                                fresh = fresh,
+                                alreadyRetried = retried,
+                                releaseUpdatedAtMillis = fetched?.updatedAtMillis,
+                                nowMillis = System.currentTimeMillis(),
+                            )
+                        ) {
+                            is UpdateDownloadRetry.Decision.Stop -> throw IOException(decision.message)
+                            is UpdateDownloadRetry.Decision.DownloadAgain -> {
+                                retried = true
+                                if (decision.waitMillis > 0) delay(decision.waitMillis)
+                                current = decision.build
+                                if (!UpdatePolicy.isNewer(installedVersionCode, current)) {
+                                    _state.value = UpdateState.UpToDate(current)
+                                    return@launch
+                                }
+                                if (!UpdatePolicy.sameSigner(installedSigners(), current.signerSha256)) {
+                                    _state.value = UpdateState.SignedDifferently(current)
+                                    return@launch
+                                }
+                            }
+                        }
+                    }
+                }
             } catch (e: IOException) {
-                _state.value = UpdateState.Failed(e.message ?: "The download failed", build)
+                _state.value = UpdateState.Failed(e.message ?: "The download failed", current)
             } catch (e: SecurityException) {
-                _state.value = UpdateState.Failed("Android refused the install: ${e.message.orEmpty()}", build)
+                _state.value = UpdateState.Failed("Android refused the install: ${e.message.orEmpty()}", current)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = UpdateState.Failed("The update stopped: ${e.message.orEmpty()}", build)
+                _state.value = UpdateState.Failed("The update stopped: ${e.message.orEmpty()}", current)
             }
         }
+    }
+
+    /** Reads the release again and keeps the newer build, or stops if this phone is already current. */
+    private suspend fun refreshForUpdate(): TestBuild? {
+        _state.value = UpdateState.Checking
+        val fetched = withContext(Dispatchers.IO) { fetchBuildInfo() }
+        val fresh = TestBuild.parse(fetched.text)
+            ?: throw IOException("The release has no build details yet")
+        preferences.recordCheck(System.currentTimeMillis(), fetched.text)
+        if (!UpdatePolicy.isNewer(installedVersionCode, fresh)) {
+            _state.value = UpdateState.UpToDate(fresh)
+            return null
+        }
+        return fresh
     }
 
     private fun onInstallResult(result: InstallResult) {
@@ -238,8 +298,11 @@ class AppUpdater @Inject constructor(
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        if (total > build.sizeBytes || total > MAX_APK_BYTES) {
-                            throw IOException("The download is larger than the release says")
+                        if (total > MAX_APK_BYTES) {
+                            throw IOException("The download is larger than an update should be")
+                        }
+                        if (total > build.sizeBytes) {
+                            throw ReleaseMismatch()
                         }
                         digest.update(buffer, 0, read)
                         out.write(buffer, 0, read)
@@ -254,8 +317,7 @@ class AppUpdater @Inject constructor(
             if (total != build.sizeBytes) throw IOException("The download stopped part way")
             val hex = digest.digest().joinToString("") { "%02x".format(it) }
             if (hex != build.sha256) {
-                // Most often the release was replaced while downloading. Look again for the new one.
-                throw IOException("The download didn't match the release. A newer build may have just come out; try again")
+                throw ReleaseMismatch()
             }
             target
         } catch (e: IOException) {
@@ -297,9 +359,10 @@ class AppUpdater @Inject constructor(
         }
     }
 
-    private fun fetchSmall(url: String): ByteArray {
-        val connection = open(url)
+    private fun fetchBuildInfo(): FetchedInfo {
+        val connection = open(TestBuildRelease.BUILD_INFO_URL)
         try {
+            val updatedAt = connection.lastModified.takeIf { it > 0L }
             connection.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(4096)
@@ -309,12 +372,17 @@ class AppUpdater @Inject constructor(
                     if (out.size() + read > MAX_INFO_BYTES) throw IOException("The build details are too large")
                     out.write(buffer, 0, read)
                 }
-                return out.toByteArray()
+                return FetchedInfo(String(out.toByteArray(), Charsets.UTF_8), updatedAt)
             }
         } finally {
             connection.disconnect()
         }
     }
+
+    private data class FetchedInfo(val text: String, val updatedAtMillis: Long?)
+
+    /** The APK did not match the build details the download started with. */
+    private class ReleaseMismatch : IOException()
 
     /** Opens an address on GitHub's release hosts, checked before and after redirects. */
     private fun open(url: String): HttpsURLConnection {

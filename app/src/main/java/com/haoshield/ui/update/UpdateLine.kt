@@ -80,6 +80,7 @@ private fun buildLabel(build: TestBuild) = "Build ${build.versionCode}"
 private fun describe(state: UpdateState): LineContent? = when (state) {
     UpdateState.Idle -> null
     UpdateState.Checking -> LineContent("Looking for a newer build…", null, null)
+    UpdateState.CheckingAgain -> LineContent("A newer build just came out. Checking again…", null, null)
     is UpdateState.UpToDate -> LineContent(
         text = state.latest?.let { "Up to date. ${buildLabel(it)} is the newest." } ?: "Up to date.",
         primary = null,

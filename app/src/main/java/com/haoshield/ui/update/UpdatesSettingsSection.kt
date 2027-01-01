@@ -96,8 +96,8 @@ fun UpdatesSettingsSection(
         modifier = Modifier.padding(vertical = HaoTheme.spacing.xs),
     )
 
-    val busy = state is UpdateState.Checking || state is UpdateState.Downloading ||
-        state is UpdateState.Installing
+    val busy = state is UpdateState.Checking || state is UpdateState.CheckingAgain ||
+        state is UpdateState.Downloading || state is UpdateState.Installing
     if (!busy) {
         Text(
             text = "Look now",

@@ -38,6 +38,7 @@ class UpdateViewModel @Inject constructor(
         when (state) {
             is UpdateState.Available ->
                 state.takeIf { UpdatePolicy.offerOnHome(updater.installedVersionCode, state.build, setAside) }
+            UpdateState.CheckingAgain,
             is UpdateState.Downloading,
             is UpdateState.NeedsInstallPermission,
             is UpdateState.Installing,
