@@ -261,6 +261,9 @@ fun HaoShieldNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenEntry = { id ->
+                    navController.navigate(Route.JournalEditor.createRoute(id))
+                },
             )
         }
         composable(
