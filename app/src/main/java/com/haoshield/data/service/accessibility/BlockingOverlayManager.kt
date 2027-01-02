@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.TextView
 import com.haoshield.R
 import com.haoshield.data.local.SettingsPreferencesDataStore
@@ -34,6 +35,7 @@ class BlockingOverlayManager @Inject constructor(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var revealUnblock: Runnable? = null
+    private var settleBreath: Runnable? = null
 
     // Whether the cached view is currently attached to the window manager.
     private var attached: Boolean = false
@@ -111,7 +113,7 @@ class BlockingOverlayManager @Inject constructor(
         // acknowledges the time that passed and invites renewal rather than just "resting".
         // A site brings its own words: what rests is a site, and not always for a session.
         view.findViewById<TextView>(R.id.overlay_message).setText(
-            messageRes ?: if (isRelock) R.string.overlay_relock_message else R.string.overlay_protected_message,
+            messageRes ?: if (isRelock) R.string.overlay_relock_message else R.string.overlay_resting_now,
         )
 
         // Rewire the actions each time — the callbacks close over the current blocked package.
@@ -120,17 +122,10 @@ class BlockingOverlayManager @Inject constructor(
         cancelUnblockPause()
         if (pauseBeforeUnblock) {
             // One breath before the way through appears, so the impulse has a moment to settle.
-            unblock.visibility = View.INVISIBLE
-            unblock.isClickable = false
-            val reveal = Runnable {
-                unblock.visibility = View.VISIBLE
-                unblock.isClickable = true
-            }
-            revealUnblock = reveal
-            mainHandler.postDelayed(reveal, Hao.BREATH_MILLIS.toLong())
+            beginBreath(view, unblock)
         } else {
-            unblock.visibility = View.VISIBLE
-            unblock.isClickable = true
+            // Hard block and a session block have no pause: the question is already settled.
+            showSettled(view, unblock, animate = false)
         }
         view.findViewById<TextView>(R.id.overlay_step_away_action)
             .setOnClickListener { onStepAway() }
@@ -152,9 +147,85 @@ class BlockingOverlayManager @Inject constructor(
         attached = false
     }
 
+    private fun beginBreath(view: View, unblock: TextView) {
+        val breathLabel = view.findViewById<TextView>(R.id.overlay_breath_label)
+        val settled = view.findViewById<View>(R.id.overlay_settled)
+        val strokes = view.findViewById<BreathStrokesView>(R.id.overlay_breath_strokes)
+        val reduceMotion = reduceMotion()
+
+        settled.animate().cancel()
+        breathLabel.animate().cancel()
+        settled.visibility = View.GONE
+        settled.alpha = 0f
+        breathLabel.visibility = View.VISIBLE
+        breathLabel.alpha = 1f
+        unblock.visibility = View.INVISIBLE
+        unblock.isClickable = false
+        strokes.play(Hao.BREATH_MILLIS.toLong(), reduceMotion)
+
+        val settle = Runnable { showSettled(view, unblock, animate = true) }
+        settleBreath = settle
+        revealUnblock = settle
+        mainHandler.postDelayed(settle, Hao.BREATH_MILLIS.toLong())
+    }
+
+    private fun showSettled(view: View, unblock: TextView, animate: Boolean) {
+        val breathLabel = view.findViewById<TextView>(R.id.overlay_breath_label)
+        val settled = view.findViewById<View>(R.id.overlay_settled)
+        val strokes = view.findViewById<BreathStrokesView>(R.id.overlay_breath_strokes)
+        strokes.settle()
+        unblock.visibility = View.VISIBLE
+        unblock.isClickable = true
+
+        if (!animate || reduceMotion()) {
+            breathLabel.animate().cancel()
+            settled.animate().cancel()
+            breathLabel.visibility = View.GONE
+            breathLabel.alpha = 1f
+            settled.visibility = View.VISIBLE
+            settled.alpha = 1f
+            return
+        }
+
+        breathLabel.animate()
+            .alpha(0f)
+            .setDuration(SETTLE_FADE_MS)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction {
+                breathLabel.visibility = View.GONE
+                breathLabel.alpha = 1f
+                settled.visibility = View.VISIBLE
+                settled.alpha = 0f
+                settled.animate()
+                    .alpha(1f)
+                    .setDuration(SETTLE_FADE_MS)
+                    .setInterpolator(AccelerateDecelerateInterpolator())
+                    .start()
+            }
+            .start()
+    }
+
     private fun cancelUnblockPause() {
         revealUnblock?.let { mainHandler.removeCallbacks(it) }
         revealUnblock = null
+        settleBreath?.let { mainHandler.removeCallbacks(it) }
+        settleBreath = null
+        overlayView?.let { view ->
+            view.findViewById<BreathStrokesView>(R.id.overlay_breath_strokes)?.cancel()
+            view.findViewById<View>(R.id.overlay_breath_label)?.animate()?.cancel()
+            view.findViewById<View>(R.id.overlay_settled)?.animate()?.cancel()
+        }
+    }
+
+    private fun reduceMotion(): Boolean =
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
+
+    private companion object {
+        const val SETTLE_FADE_MS = 280L
     }
 
     /**

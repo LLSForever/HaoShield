@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The blocking boundary. Must stay a plain View layout (system overlay window), but its
      palette, fonts, and spacing mirror the Compose design system: paper ground, serif voice
-     for the glyph and title, Inter for information, no ripples, 8pt spacing. -->
+     for the glyph and the question, Inter for information, no ripples, 8pt spacing. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -15,7 +15,8 @@
         android:layout_gravity="center"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="40dp">
+        android:paddingHorizontal="32dp"
+        android:paddingVertical="24dp">
 
         <!-- The bundled single-glyph face, so this 好 matches the app rather than resolving to
              whatever CJK font the device happens to ship. -->
@@ -23,71 +24,133 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="@font/noto_serif_hao"
+            android:importantForAccessibility="no"
             android:text="好"
             android:textColor="@color/hao_ink"
-            android:textSize="72sp" />
+            android:textSize="56sp" />
+
+        <!-- The lighter engraved temple bell. Decorative. Strokes sit over it during the breath. -->
+        <FrameLayout
+            android:layout_width="220dp"
+            android:layout_height="132dp"
+            android:layout_marginTop="20dp"
+            android:importantForAccessibility="no">
+
+            <ImageView
+                android:id="@+id/overlay_bell"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:adjustViewBounds="true"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ill_overlay_bell"
+                android:tint="@color/hao_ink" />
+
+            <com.haoshield.data.service.accessibility.BreathStrokesView
+                android:id="@+id/overlay_breath_strokes"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:visibility="invisible" />
+        </FrameLayout>
+
+        <!-- Breath and settled copy share this slot so the actions below do not jump. -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:minHeight="112dp">
+
+            <TextView
+                android:id="@+id/overlay_breath_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="8dp"
+                android:fontFamily="@font/noto_serif_variable"
+                android:text="@string/overlay_breath"
+                android:textColor="@color/hao_ink_soft"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/overlay_settled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/overlay_question"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:fontFamily="@font/noto_serif_variable"
+                    android:gravity="center"
+                    android:text="@string/overlay_question"
+                    android:textColor="@color/hao_ink"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:id="@+id/overlay_message"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="@font/inter_variable"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:text="@string/overlay_resting_now"
+                    android:textColor="@color/hao_ink_soft"
+                    android:textSize="14sp" />
+
+                <!-- Reflection only. Plain text, not actions, and nothing is recorded. -->
+                <TextView
+                    android:id="@+id/overlay_phrases"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:fontFamily="@font/inter_variable"
+                    android:gravity="center"
+                    android:text="@string/overlay_phrases"
+                    android:textColor="@color/hao_ink_soft"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </FrameLayout>
 
         <TextView
-            android:layout_width="wrap_content"
+            android:id="@+id/overlay_step_away_action"
+            android:layout_width="240dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:fontFamily="@font/noto_serif_variable"
-            android:text="@string/overlay_protected_title"
-            android:textColor="@color/hao_ink"
-            android:textSize="22sp" />
-
-        <TextView
-            android:id="@+id/overlay_message"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="48dp"
+            android:background="@drawable/bg_overlay_primary"
+            android:clickable="true"
+            android:focusable="true"
             android:fontFamily="@font/inter_variable"
             android:gravity="center"
-            android:lineSpacingExtra="8dp"
-            android:text="@string/overlay_protected_message"
-            android:textColor="@color/hao_ink_soft"
+            android:minHeight="48dp"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="14dp"
+            android:text="@string/overlay_step_away_action"
+            android:textColor="@color/hao_paper"
             android:textSize="16sp" />
-
-        <!-- The temple bell at rest: stillness that can be woken. Decorative; the black ink
-             takes the overlay tint, since this View layout cannot read the Compose theme
-             tokens. Kept at its natural aspect, centred, rather than stretched edge to edge. -->
-        <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="140dp"
-            android:layout_marginTop="24dp"
-            android:adjustViewBounds="true"
-            android:scaleType="fitCenter"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ill_overlay_bell_temple_ink"
-            android:tint="@color/hao_ink_soft" />
 
         <TextView
             android:id="@+id/overlay_unblock_action"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
-            android:background="@drawable/bg_overlay_primary"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="@font/inter_variable"
-            android:paddingHorizontal="24dp"
-            android:paddingVertical="12dp"
-            android:text="@string/overlay_unblock_action"
-            android:textColor="@color/hao_paper"
-            android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/overlay_step_away_action"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:background="@null"
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="@font/inter_variable"
+            android:gravity="center"
+            android:minHeight="48dp"
             android:paddingHorizontal="24dp"
             android:paddingVertical="12dp"
-            android:text="@string/overlay_step_away_action"
+            android:text="@string/overlay_unblock_action"
             android:textColor="@color/hao_ink_soft"
             android:textSize="14sp" />
 
@@ -101,6 +164,8 @@
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="@font/inter_variable"
+            android:gravity="center"
+            android:minHeight="48dp"
             android:paddingHorizontal="24dp"
             android:paddingVertical="12dp"
             android:text="@string/overlay_open_session_action"
