@@ -33,12 +33,15 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +54,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -111,6 +116,7 @@ fun HomeScreen(
     var searchRequest by remember { mutableIntStateOf(0) }
     var homeShown by remember { mutableIntStateOf(0) }
     var fanReadout by remember { mutableStateOf(FanSkyReadout()) }
+    var haoBottomPx by remember { mutableFloatStateOf(Float.NaN) }
     val fanDim by animateFloatAsState(
         targetValue = if (fanReadout.fanOpen) 0.70f else 1f,
         animationSpec = tween(HaoMotion.QUICK),
@@ -238,13 +244,19 @@ fun HomeScreen(
                     onClick = ::beginWithNotificationConsent,
                 )
                 .semantics { contentDescription = "Begin protected time" }
-                .padding(12.dp),
+                .padding(12.dp)
+                // The text layout box, after the touch padding, includes the glyph descent
+                // and grows with font scale. The readout is placed from this bottom.
+                .onGloballyPositioned { coords ->
+                    haoBottomPx = coords.boundsInRoot().bottom
+                },
         )
 
         FanSkyReadoutBlock(
             readout = fanReadout,
-            screenHeight = maxHeight,
-            modifier = Modifier.align(Alignment.Center),
+            haoBottomPx = haoBottomPx,
+            screenWidthPx = widthPx,
+            screenHeightPx = heightPx,
         )
 
         Column(
@@ -381,29 +393,51 @@ fun HomeScreen(
 @Composable
 private fun FanSkyReadoutBlock(
     readout: FanSkyReadout,
-    screenHeight: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier,
+    haoBottomPx: Float,
+    screenWidthPx: Float,
+    screenHeightPx: Float,
 ) {
     if (readout.alpha <= 0.01f && readout.previousAlpha <= 0.01f) return
-    // 好 sits a little below centre. The readout stays under it and above the open fan.
-    val haoBottom = 70.dp
-    val readoutHeight = 62.dp
-    val fanTopFromBottom = 196.dp
-    val preferred = haoBottom + 6.dp
-    val highestClearOfFan = screenHeight / 2f - fanTopFromBottom - readoutHeight - 8.dp
-    val top = preferred.coerceAtMost(highestClearOfFan)
-    Box(modifier = modifier.offset(y = top), contentAlignment = Alignment.TopCenter) {
+    if (haoBottomPx.isNaN()) return
+    val density = LocalDensity.current
+    val navBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val ceiling = FanReadoutLayout.ceiling(
+        widthPx = screenWidthPx,
+        heightPx = screenHeightPx,
+        density = density.density,
+        navigationBarBottomPx = navBottom,
+    )
+    // A conservative name line, so a larger font scale still clears the treeline.
+    val nameHeightPx = with(density) { 18.sp.toPx() }
+    val place = FanReadoutLayout.place(
+        haoBottomPx = haoBottomPx,
+        ceilingPx = ceiling,
+        density = density.density,
+        nameHeightPx = nameHeightPx,
+    )
+    val iconSize = (place.iconPx / density.density).dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .offset { IntOffset(0, place.topPx.roundToInt()) },
+        contentAlignment = Alignment.TopCenter,
+    ) {
         if (readout.previousAlpha > 0.01f) {
-            ReadoutFace(readout.previousIcon, readout.previousLabel, readout.previousAlpha)
+            ReadoutFace(readout.previousIcon, readout.previousLabel, readout.previousAlpha, iconSize)
         }
         if (readout.alpha > 0.01f) {
-            ReadoutFace(readout.icon, readout.label, readout.alpha)
+            ReadoutFace(readout.icon, readout.label, readout.alpha, iconSize)
         }
     }
 }
 
 @Composable
-private fun ReadoutFace(icon: android.graphics.Bitmap?, label: String?, alpha: Float) {
+private fun ReadoutFace(
+    icon: android.graphics.Bitmap?,
+    label: String?,
+    alpha: Float,
+    iconSize: androidx.compose.ui.unit.Dp,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.graphicsLayer { this.alpha = alpha },
@@ -412,7 +446,7 @@ private fun ReadoutFace(icon: android.graphics.Bitmap?, label: String?, alpha: F
             Image(
                 bitmap = icon.asImageBitmap(),
                 contentDescription = null,
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier.size(iconSize),
             )
         }
         if (!label.isNullOrBlank()) {
