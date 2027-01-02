@@ -1,6 +1,7 @@
 package com.haoshield.data.practice
 
 import android.content.Context
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.haoshield.data.audio.AmbientMusicPlayer
@@ -10,7 +11,9 @@ import com.haoshield.domain.encouragement.EncouragementStore
 import com.haoshield.domain.repository.DayActivityStore
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.SessionMode
+import com.haoshield.domain.practice.PracticeCompletion
 import com.haoshield.domain.practice.PracticeRoutine
+import com.haoshield.domain.practice.PracticeRunCounter
 import com.haoshield.domain.repository.SettingsRepository
 import com.haoshield.domain.service.Clock
 import com.haoshield.domain.service.SessionManager
@@ -73,10 +76,22 @@ class PracticeSessionController @Inject constructor(
     val state: StateFlow<PracticeSessionState?> = _state.asStateFlow()
 
     private var listening = false
+    private val runCounter = PracticeRunCounter()
+    private var stepIndex = 0
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_ENDED) finish()
+            if (playbackState == Player.STATE_ENDED) {
+                countCompletedStep(practicePlayer.player.currentMediaItemIndex)
+                finish()
+            }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (PracticeCompletion.countsNaturalEnd(reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) {
+                countCompletedStep(stepIndex)
+            }
+            stepIndex = practicePlayer.player.currentMediaItemIndex.coerceAtLeast(0)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -126,14 +141,23 @@ class PracticeSessionController @Inject constructor(
                 player.addListener(listener)
                 listening = true
             }
+            runCounter.start()
+            stepIndex = 0
             practicePlayer.load(routine)
             player.play()
         }
         PracticePlayerService.start(context)
-        // The day counts once the sitting has begun. Its length stays with the player.
+        // Encouragement still notes that a sitting was begun. The day's Practice count waits
+        // until a step reaches its natural end.
+        encouragement.addSitting(clock.nowMillis())
+    }
+
+    /** Counts one finished step, once, at the moment it ends. */
+    private fun countCompletedStep(index: Int) {
+        if (_state.value == null || _state.value?.finished == true) return
+        if (!runCounter.markCompleted(index)) return
         val at = clock.nowMillis()
-        encouragement.addSitting(at)
-        dayActivity.addPractice(at)
+        scope.launch { dayActivity.addPractice(at) }
     }
 
     /** Ends the practice now, from the screen or the lock screen. */
@@ -144,6 +168,7 @@ class PracticeSessionController @Inject constructor(
         }
         PracticePlayerService.stop(context)
         phoneQuiet.restore()
+        runCounter.start()
         _state.value = null
     }
 
