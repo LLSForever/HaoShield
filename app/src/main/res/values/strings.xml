@@ -43,4 +43,10 @@
     <string name="gong_notification_ends">Ends %1$s</string>
     <string name="gong_notification_finished">Finished</string>
     <string name="gong_notification_silence">Silence this sitting</string>
+    <string name="ink_wallpaper_label">Living ink</string>
+    <string name="ink_wallpaper_description">The ink forest, with the sun or moon where it is in the sky.</string>
+    <string name="gong_lock_channel_name">Gong on the lock screen</string>
+    <string name="gong_lock_channel_description">Opens the gong over the lock screen when a scheduled sitting rings.</string>
+    <string name="gong_lock_title">Sending righteous thoughts</string>
+    <string name="gong_lock_ringing">The gong is ringing</string>
 </resources>

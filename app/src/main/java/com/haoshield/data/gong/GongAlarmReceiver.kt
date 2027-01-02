@@ -91,6 +91,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
         val started = GongPlayerService.start(
             context, notice, sound, volume, audible, mode, strength, watch,
         )
+        GongLockPresenter.maybeShow(context, schedule, ring.kind, notice)
         if (started) return
 
         // Android refused the service (an inexact alarm can't start one from the background).
@@ -106,6 +107,7 @@ class GongAlarmReceiver : BroadcastReceiver() {
         deps.player().stopAll()
         deps.vibrator().cancel()
         GongPlayerService.stop(context)
+        GongLockPresenter.cancel(context)
         deps.store().silence(
             sittingKey = sittingKey,
             pruneBeforeEpochMillis = System.currentTimeMillis() - Duration.ofDays(2).toMillis(),
