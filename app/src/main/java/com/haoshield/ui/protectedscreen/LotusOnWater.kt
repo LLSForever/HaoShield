@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -42,9 +43,16 @@ fun lotusFrameIndex(elapsedMillis: Long): Int {
     return halfMinutes.toInt().coerceIn(0, LOTUS_LAST_FRAME)
 }
 
-private const val ART_TOP_FRACTION = 1000f / 2400f
 private const val ART_ASPECT = 707f / 720f
 private const val CROSSFADE_MS = 1_500
+
+/** Water line on the 707 px canvas, and the lowest ripple line just under it. */
+private const val WATER_LINE = 400f / 707f
+private const val RIPPLE_BOTTOM = 516f / 707f
+
+/** Where the old mud sat, as a fraction of the canvas. The water line moves down to here. */
+private const val OLD_MUD_CENTRE = 650.5f / 707f
+private const val OLD_ART_TOP = 1000f / 2400f
 
 @Composable
 fun LotusOnWater(
@@ -66,8 +74,6 @@ fun LotusOnWater(
     var shown by remember { mutableIntStateOf(target) }
     var incoming by remember { mutableIntStateOf(target) }
     var blend by remember { mutableFloatStateOf(1f) }
-    var mud by remember { mutableStateOf<ImageBitmap?>(null) }
-    var stem by remember { mutableStateOf<ImageBitmap?>(null) }
     var water by remember { mutableStateOf<ImageBitmap?>(null) }
     var leaves by remember { mutableStateOf<ImageBitmap?>(null) }
     var currentFlower by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -76,16 +82,12 @@ fun LotusOnWater(
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.Default) {
             listOf(
-                R.drawable.lotus_mud_roots,
-                R.drawable.lotus_underwater_stem,
                 R.drawable.lotus_water,
                 R.drawable.lotus_leaves,
             ).map { decode(context, it) }
         }
-        mud = loaded[0]
-        stem = loaded[1]
-        water = loaded[2]
-        leaves = loaded[3]
+        water = loaded[0]
+        leaves = loaded[1]
     }
 
     LaunchedEffect(target, reduced, resting) {
@@ -122,15 +124,22 @@ fun LotusOnWater(
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        val top = size.height * ART_TOP_FRACTION
-        val hintReserve = 112.dp.toPx()
         val naturalHeight = size.width * ART_ASPECT
-        val artHeight = min(naturalHeight, (size.height - hintReserve - top).coerceAtLeast(1f))
+        val hintReserve = 112.dp.toPx()
+        // Shift down so the water line sits where the mud used to be centred, then lift
+        // just enough that the ripples stay clear of the intention hint.
+        val oldTop = size.height * OLD_ART_TOP
+        val shiftedTop = oldTop + naturalHeight * (OLD_MUD_CENTRE - WATER_LINE)
+        val rippleBottomLimit = size.height - hintReserve
+        val artHeight = min(naturalHeight, (rippleBottomLimit / RIPPLE_BOTTOM).coerceAtLeast(1f))
+        val top = min(shiftedTop, rippleBottomLimit - artHeight * RIPPLE_BOTTOM).coerceAtLeast(0f)
         val artWidth = artHeight / ART_ASPECT
         val left = (size.width - artWidth) / 2f
         val dstOffset = IntOffset(left.roundToInt(), top.roundToInt())
         val dstSize = IntSize(artWidth.roundToInt(), artHeight.roundToInt())
         val tint = ColorFilter.tint(ink, BlendMode.SrcIn)
+        val waterY = top + artHeight * WATER_LINE
+        val rippleY = top + artHeight * RIPPLE_BOTTOM
 
         fun layer(image: ImageBitmap?, alpha: Float = 1f) {
             if (image == null || alpha <= 0f) return
@@ -143,17 +152,28 @@ fun LotusOnWater(
             )
         }
 
-        layer(mud)
-        layer(stem)
-        layer(water)
-        layer(leaves)
-        if (blend < 1f) {
-            layer(currentFlower, 1f - blend)
-            layer(nextFlower, blend)
-        } else {
-            layer(currentFlower)
+        clipRect(left, top, left + artWidth, rippleY) {
+            layer(water)
         }
-        fadeIntoPaper(paper, left, top, artWidth, artHeight)
+        // Stalks stop at the water. The small floating leaf sits on the surface below it.
+        clipRect(left, top, left + artWidth, waterY + artHeight * (4f / 707f)) {
+            layer(leaves)
+            if (blend < 1f) {
+                layer(currentFlower, 1f - blend)
+                layer(nextFlower, blend)
+            } else {
+                layer(currentFlower)
+            }
+        }
+        clipRect(
+            left + artWidth * (130f / 720f),
+            waterY,
+            left + artWidth * (310f / 720f),
+            rippleY,
+        ) {
+            layer(leaves)
+        }
+        fadeIntoPaper(paper, left, top, artWidth, rippleY - top)
     }
 }
 
@@ -176,8 +196,8 @@ private fun DrawScope.fadeIntoPaper(
     drawRect(
         brush = Brush.verticalGradient(
             0f to paper,
-            0.06f to Color.Transparent,
-            0.88f to Color.Transparent,
+            0.05f to Color.Transparent,
+            0.94f to Color.Transparent,
             1f to paper,
             startY = top,
             endY = top + height,
