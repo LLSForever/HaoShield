@@ -14,7 +14,12 @@ object FanGeometry {
     const val INNER = 16f
     const val SCALLOP = 3.2f
     const val RIB_EXTRA = 7f
-    const val OUTWARD_FROM = 35f
+    /**
+     * A right-hand panel reads outward from the stone only once it lies far enough
+     * toward the horizontal. Closer to upright, it keeps the same rim-to-hub order
+     * as the panel beside it, so a short label is not turned against its neighbour.
+     */
+    const val OUTWARD_FROM = 55f
 
     fun panelCount(favouriteCount: Int): Int = favouriteCount.coerceIn(0, MAX_PANELS)
 
@@ -52,6 +57,14 @@ object FanGeometry {
         val mid = (openAngle(panel, panels) + openAngle(panel + 1, panels)) / 2f
         return (90f - mid) >= OUTWARD_FROM
     }
+
+    /**
+     * The letters as they sit on the rib, from the outer rim toward the stone.
+     * A panel that reads outward from the stone is reversed so the first letter
+     * stays nearest the hub.
+     */
+    fun lettersRimToHub(label: String, panel: Int, panels: Int): String =
+        if (readsOutward(panel, panels)) label.reversed() else label
 
     fun panelAt(
         x: Float,

@@ -416,7 +416,7 @@ private fun DrawScope.drawPanelLabel(
     selected: Boolean,
     measurer: androidx.compose.ui.text.TextMeasurer,
 ) {
-    val letters = name.ifEmpty { "?" }
+    val letters = FanGeometry.lettersRimToHub(name.ifEmpty { "?" }, panel, panels)
     var size = 13.5f
     var step = 13.4f
     val outer = FanGeometry.RADIUS - 13f
@@ -429,18 +429,18 @@ private fun DrawScope.drawPanelLabel(
         }
     }
     if (selected) size += 0.3f
-    val outward = FanGeometry.readsOutward(panel, panels)
+    val first = if (FanGeometry.readsOutward(panel, panels)) letters.lastIndex else 0
     letters.forEachIndexed { index, ch ->
-        val slot = if (outward) letters.lastIndex - index else index
+        val slot = index
         val radius = (outer - slot * step) * scale
         val at = point(pivot, radius, mid)
-        val font = if (index == 0) size + 0.8f else size
+        val font = if (index == first) size + 0.8f else size
         val layout = measurer.measure(
             ch.toString(),
             TextStyle(
                 fontFamily = NotoSerif,
                 fontSize = font.sp,
-                fontWeight = FontWeight(if (selected) 560 else if (index == 0) 520 else 500),
+                fontWeight = FontWeight(if (selected) 560 else if (index == first) 520 else 500),
                 color = color,
             ),
         )

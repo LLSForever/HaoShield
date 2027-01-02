@@ -10,6 +10,10 @@ class FanPanelLabelTest {
         assertEquals("GMAIL", FanPanelLabel.of("Gmail"))
         assertEquals("PS", FanPanelLabel.of("Play Store"))
         assertEquals("GJB", FanPanelLabel.of("Gan Jing Browser"))
+        assertEquals(
+            "GJB",
+            FanGeometry.lettersRimToHub(FanPanelLabel.of("Gan Jing Browser"), panel = 5, panels = 7),
+        )
         assertEquals("INSTAG", FanPanelLabel.of("Instagram"))
         assertEquals("MESSAGES", FanPanelLabel.of("Messages"))
     }

@@ -24,11 +24,19 @@ class FanGeometryTest {
     }
 
     @Test
-    fun `camera and bank read outward, the panels left of them read inward`() {
+    fun `only the far right panel reads outward, the panels left of it read inward`() {
         assertFalse(FanGeometry.readsOutward(0, 6))
         assertFalse(FanGeometry.readsOutward(3, 6))
-        assertTrue(FanGeometry.readsOutward(4, 6))
+        assertFalse(FanGeometry.readsOutward(4, 6))
         assertTrue(FanGeometry.readsOutward(5, 6))
+    }
+
+    @Test
+    fun `a short right-hand label keeps the same rim-to-hub order as its neighbour`() {
+        assertEquals("GROK", FanGeometry.lettersRimToHub("GROK", panel = 4, panels = 7))
+        assertEquals("GJB", FanGeometry.lettersRimToHub("GJB", panel = 5, panels = 7))
+        assertEquals("EZAW", FanGeometry.lettersRimToHub("WAZE", panel = 6, panels = 7))
+        assertEquals("GMAIL", FanGeometry.lettersRimToHub("GMAIL", panel = 3, panels = 7))
     }
 
     @Test
