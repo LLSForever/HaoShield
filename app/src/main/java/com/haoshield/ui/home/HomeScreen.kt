@@ -47,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.haoshield.R
 import com.haoshield.domain.sky.SkyClock
 import com.haoshield.domain.sky.SkyPhase
+import com.haoshield.ui.launcher.FanSkyReadout
 import com.haoshield.ui.launcher.LauncherOverlay
 import com.haoshield.ui.launcher.LauncherViewModel
 import com.haoshield.ui.launcher.LocalHomeScreen
@@ -107,6 +110,12 @@ fun HomeScreen(
     val context = LocalContext.current
     var searchRequest by remember { mutableIntStateOf(0) }
     var homeShown by remember { mutableIntStateOf(0) }
+    var fanReadout by remember { mutableStateOf(FanSkyReadout()) }
+    val fanDim by animateFloatAsState(
+        targetValue = if (fanReadout.fanOpen) 0.70f else 1f,
+        animationSpec = tween(HaoMotion.QUICK),
+        label = "fanDim",
+    )
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -192,7 +201,7 @@ fun HomeScreen(
 
         SkyBody(
             phase = sky.phase,
-            alpha = 1f - sky.blend * 0.85f,
+            alpha = (1f - sky.blend * 0.85f) * fanDim,
             x = sky.arcX,
             y = sky.arcY,
             widthPx = widthPx,
@@ -206,7 +215,7 @@ fun HomeScreen(
             )
             SkyBody(
                 phase = sky.blendTo,
-                alpha = sky.blend,
+                alpha = sky.blend * fanDim,
                 x = next.arcX,
                 y = next.arcY,
                 widthPx = widthPx,
@@ -230,6 +239,12 @@ fun HomeScreen(
                 )
                 .semantics { contentDescription = "Begin protected time" }
                 .padding(12.dp),
+        )
+
+        FanSkyReadoutBlock(
+            readout = fanReadout,
+            screenHeight = maxHeight,
+            modifier = Modifier.align(Alignment.Center),
         )
 
         Column(
@@ -357,6 +372,56 @@ fun HomeScreen(
                 viewModel = launcherViewModel,
                 openSearchRequest = searchRequest,
                 homeShown = homeShown,
+                onFanReadout = { fanReadout = it },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FanSkyReadoutBlock(
+    readout: FanSkyReadout,
+    screenHeight: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    if (readout.alpha <= 0.01f && readout.previousAlpha <= 0.01f) return
+    // 好 sits a little below centre. The readout stays under it and above the open fan.
+    val haoBottom = 70.dp
+    val readoutHeight = 62.dp
+    val fanTopFromBottom = 196.dp
+    val preferred = haoBottom + 6.dp
+    val highestClearOfFan = screenHeight / 2f - fanTopFromBottom - readoutHeight - 8.dp
+    val top = preferred.coerceAtMost(highestClearOfFan)
+    Box(modifier = modifier.offset(y = top), contentAlignment = Alignment.TopCenter) {
+        if (readout.previousAlpha > 0.01f) {
+            ReadoutFace(readout.previousIcon, readout.previousLabel, readout.previousAlpha)
+        }
+        if (readout.alpha > 0.01f) {
+            ReadoutFace(readout.icon, readout.label, readout.alpha)
+        }
+    }
+}
+
+@Composable
+private fun ReadoutFace(icon: android.graphics.Bitmap?, label: String?, alpha: Float) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.graphicsLayer { this.alpha = alpha },
+    ) {
+        if (icon != null) {
+            Image(
+                bitmap = icon.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.size(38.dp),
+            )
+        }
+        if (!label.isNullOrBlank()) {
+            Text(
+                text = label,
+                modifier = Modifier.padding(top = 4.dp),
+                style = TextStyle(fontFamily = NotoSerif, fontSize = 12.sp),
+                color = HaoTheme.colors.inkSoft,
+                maxLines = 1,
             )
         }
     }

@@ -91,6 +91,7 @@ fun LauncherOverlay(
     viewModel: LauncherViewModel,
     openSearchRequest: Int,
     homeShown: Int = 0,
+    onFanReadout: (FanSkyReadout) -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(OverlayMode.Rest) }
     var menuFor by remember { mutableStateOf<LauncherApp?>(null) }
@@ -140,6 +141,7 @@ fun LauncherOverlay(
                     mode = OverlayMode.Browse
                 },
                 onOpen = { viewModel.open(it) },
+                onReadout = onFanReadout,
             )
         }
 
