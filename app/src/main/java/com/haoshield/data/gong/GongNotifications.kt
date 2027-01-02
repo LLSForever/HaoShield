@@ -189,7 +189,7 @@ object GongNotifications {
             )
             .putExtra(MainActivity.EXTRA_OPEN_GONG, true)
 
-    private fun notificationsAllowed(context: Context): Boolean =
+    fun notificationsAllowed(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED

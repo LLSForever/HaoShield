@@ -1,5 +1,7 @@
 package com.haoshield.ui.settings
 
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -34,7 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +50,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.haoshield.R
+import com.haoshield.data.gong.GongLockPresenter
+import com.haoshield.data.wallpaper.InkWallpaperService
 import com.haoshield.data.service.accessibility.AccessibilityButtonAction
 import com.haoshield.domain.model.BlockingMode
 import com.haoshield.domain.model.ThemePreference
@@ -339,6 +345,43 @@ fun SettingsScreen(
             selected = uiState.theme == ThemePreference.DARK,
             onClick = { viewModel.onSelectTheme(ThemePreference.DARK) },
         )
+
+        SettingsHeading("Lock screen")
+        LinkRow(
+            title = "Use the living ink wallpaper",
+            onClick = {
+                val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(
+                        WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                        ComponentName(context, InkWallpaperService::class.java),
+                    )
+                context.startActivity(intent)
+            },
+        )
+        Text(
+            text = "Android shows a live wallpaper on the home screen and the lock screen.",
+            style = HaoTheme.type.caption,
+            color = HaoTheme.colors.inkSoft,
+            modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
+        )
+        var fullScreenAllowed by remember { mutableStateOf(GongLockPresenter.canUseFullScreen(context)) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            fullScreenAllowed = GongLockPresenter.canUseFullScreen(context)
+        }
+        if (!fullScreenAllowed) {
+            LinkRow(
+                title = "Allow the gong to show over the lock screen",
+                onClick = {
+                    GongLockPresenter.settingsIntent(context)?.let(context::startActivity)
+                },
+            )
+            Text(
+                text = "Until this is allowed, a locked phone keeps the usual gong notice.",
+                style = HaoTheme.type.caption,
+                color = HaoTheme.colors.inkSoft,
+                modifier = Modifier.padding(bottom = HaoTheme.spacing.sm),
+            )
+        }
 
         SettingsHeading("App and updates")
         HomeScreenSettingsSection(showHeading = false)

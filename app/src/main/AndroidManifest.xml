@@ -35,6 +35,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- A gong strike can pulse as well as sound, or pulse alone. Normal permission; no prompt. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A scheduled gong may open over the lock screen, the way an alarm does. On Android 14
+         the person may need to allow full-screen notices; without that, the usual gong notice
+         is shown instead. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Test builds update themselves: the app downloads a newer build from its GitHub release and
          hands it to Android's installer, which asks you to confirm. Android also asks you once to
          let Hǎo Shield install apps; without that, nothing is installed. -->
@@ -174,6 +178,30 @@
             android:name=".data.service.SessionNotificationService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The living ink landscape, offered as a live wallpaper for the home and lock screens. -->
+        <service
+            android:name=".data.wallpaper.InkWallpaperService"
+            android:exported="true"
+            android:label="@string/ink_wallpaper_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/ink_wallpaper" />
+        </service>
+
+        <!-- The gong over the lock screen. Shown only when a scheduled sitting rings while locked. -->
+        <activity
+            android:name=".ui.lock.GongLockActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.HaoShield"
+            android:turnScreenOn="true" />
 
         <!-- Sounds one gong and goes: alive only for the dozen seconds a strike takes to fade. -->
         <service
