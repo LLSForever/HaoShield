@@ -58,25 +58,16 @@ fun ReaderLibraryScreen(
         onPauseOrDispose { }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(R.drawable.ill_home_landscape),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            alignment = Alignment.BottomCenter,
-            contentScale = ContentScale.FillWidth,
-            alpha = 0.28f,
-            colorFilter = ColorFilter.tint(HaoTheme.colors.ink),
-        )
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()),
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(horizontal = HaoTheme.spacing.screenH),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -125,11 +116,20 @@ fun ReaderLibraryScreen(
         Text(
             text = "The books are loaded from falundafa.org when you open them, and the copy " +
                 "is kept only on this phone. Nothing about you is sent.",
-            modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = 120.dp),
+            modifier = Modifier.padding(top = HaoTheme.spacing.lg, bottom = HaoTheme.spacing.lg),
             style = HaoTheme.type.caption,
             color = HaoTheme.colors.inkFaint,
         )
     }
+        Image(
+            painter = painterResource(R.drawable.ill_home_landscape),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth(),
+            alignment = Alignment.BottomCenter,
+            contentScale = ContentScale.FillWidth,
+            alpha = 0.28f,
+            colorFilter = ColorFilter.tint(HaoTheme.colors.ink),
+        )
     }
 }
 
