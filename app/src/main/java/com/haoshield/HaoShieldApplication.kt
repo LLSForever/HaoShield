@@ -4,7 +4,9 @@ import android.app.Application
 import com.haoshield.data.devnotes.DevNotesRepository
 import com.haoshield.data.focus.ProtectedTimeDoNotDisturb
 import com.haoshield.data.gong.GongAlarmScheduler
+import com.haoshield.data.gong.GongPresence
 import com.haoshield.data.gong.GongRepository
+import com.haoshield.data.gong.SrtParticipationRecorder
 import com.haoshield.data.practice.PracticeSessionController
 import com.haoshield.data.service.SessionNotificationService
 import com.haoshield.domain.di.ApplicationScope
@@ -35,6 +37,10 @@ class HaoShieldApplication : Application() {
     @Inject lateinit var gongRepository: GongRepository
 
     @Inject lateinit var gongAlarmScheduler: GongAlarmScheduler
+
+    @Inject lateinit var srtParticipation: SrtParticipationRecorder
+
+    @Inject lateinit var gongPresence: GongPresence
 
     @Inject lateinit var settingsRepository: SettingsRepository
 
@@ -72,6 +78,11 @@ class HaoShieldApplication : Application() {
             sessionManager.observeSessionState().collect { state ->
                 if (state != null) {
                     startedAt = state.session.startedAtEpochMillis
+                    // Protected time that begins inside an SRT grace window counts that sitting.
+                    srtParticipation.consider(
+                        gongPageForeground = gongPresence.pageVisible,
+                        appResumed = gongPresence.appResumed,
+                    )
                 } else {
                     val began = startedAt
                     startedAt = null

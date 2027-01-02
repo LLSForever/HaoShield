@@ -59,7 +59,10 @@ class GongAlarmReceiver : BroadcastReceiver() {
         )
 
         // A late alarm (the phone was off, or Android held it back) sets the next one from now,
-        // so a run of missed rings isn't sounded one after another.
+        // so a run of missed rings isn't sounded one after another. Presence is still read: a
+        // strike that arrives inside the five-minute grace can still count the sitting.
+        deps.sessionManager().awaitRestored()
+        deps.srtParticipation().consider()
         deps.scheduler().reschedule(after = if (late) now else at)
         if (late) return
 

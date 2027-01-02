@@ -36,7 +36,9 @@ a time or zone change or an app update, the one after is set.
 
 The gong plays on the alarm stream at the schedule's share of the alarm volume. With *Sound when
 the phone is silent* off, it keeps quiet on silent or Do Not Disturb and only the notice appears.
-The notice names the part under way and offers *Silence this sitting*.
+The notice names the part under way and offers *Silence this sitting*. Tapping the notice, a strike alert, or the alarm mark opens the Gong page.
+
+A scheduled *Sending righteous thoughts* sitting, including a copy of that preset, adds one to the day's Gong count on Reflections when the person is there for the start: the Gong page is open in a resumed app, or protected time is running, at the first strike or within five minutes after it. Each occurrence counts once. A sitting begun by hand at another time still counts as before.
 
 The Gong page's menu chooses how a strike is felt: **Sound** (the default), **Sound & vibrate**,
 or **Vibrate only**. A pulse follows that sound's own envelope — a crisp strike, then a decaying

@@ -273,6 +273,17 @@ object GongPlanner {
     }
 
     /**
+     * The scheduled sittings of [schedule] whose starts could fall around [from] and [until].
+     * Extra sittings begun by hand are not included.
+     */
+    fun scheduledSittings(
+        schedule: GongSchedule,
+        from: Instant,
+        until: Instant,
+        phoneZone: ZoneId,
+    ): List<GongSitting> = sittingsAround(schedule, from, until, phoneZone).map { it.second }.toList()
+
+    /**
      * The sittings whose rings could fall between [from] and [until]. Starts a day early and
      * reaches back over the longest sitting and pre-alert, so a sitting that began before
      * midnight still yields the rings it has left.

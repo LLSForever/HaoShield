@@ -44,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +107,20 @@ fun GongTimerScreen(
     // and it has to survive rotation. The countdown and the gongs do not depend on it.
     var resting by rememberSaveable { mutableStateOf(false) }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPermission() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshPermission()
+        viewModel.onPageVisible()
+    }
+    DisposableEffect(Unit) {
+        viewModel.onPageVisible()
+        onDispose { viewModel.onPageHidden() }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            viewModel.onPageVisible()
+            delay(1_000)
+        }
+    }
     BackHandler(enabled = menuOpen) { menuOpen = false }
     BackHandler(enabled = resting && !menuOpen) { resting = false }
 

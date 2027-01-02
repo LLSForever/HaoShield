@@ -11,6 +11,7 @@ class MainActivity : HaoShieldActivity() {
         const val EXTRA_OPEN_SESSION = "com.haoshield.extra.OPEN_SESSION"
         const val EXTRA_START_PROTECTED_TIME = "com.haoshield.extra.START_PROTECTED_TIME"
         const val EXTRA_OPEN_PRACTICE = "com.haoshield.extra.OPEN_PRACTICE"
+        const val EXTRA_OPEN_GONG = "com.haoshield.extra.OPEN_GONG"
         const val EXTRA_DEV_NOTE = "com.haoshield.extra.DEV_NOTE"
     }
 }
