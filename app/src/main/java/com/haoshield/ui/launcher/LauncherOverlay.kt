@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -51,6 +54,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -83,8 +87,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 private enum class OverlayMode { Rest, Browse, Search }
 
 /**
- * The home-screen stone. A tap opens the app list. A swipe up and hold opens the favourites fan.
+ * The home-screen stone. A tap opens the app list, with search ready to type. A swipe up and
+ * hold opens the favourites fan.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LauncherOverlay(
     state: LauncherUiState,
@@ -95,27 +101,41 @@ fun LauncherOverlay(
 ) {
     var mode by remember { mutableStateOf(OverlayMode.Rest) }
     var menuFor by remember { mutableStateOf<LauncherApp?>(null) }
+    var focusBrowseSearch by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+
+    fun closeOverlay() {
+        viewModel.clearQuery()
+        menuFor = null
+        focusBrowseSearch = false
+        mode = OverlayMode.Rest
+    }
 
     // Every return to Home puts the resting stone back, even if the list was left open.
     LaunchedEffect(homeShown) {
         if (homeShown > 0) {
-            viewModel.clearQuery()
-            menuFor = null
-            mode = OverlayMode.Rest
+            closeOverlay()
         }
     }
 
     LaunchedEffect(openSearchRequest) {
         if (openSearchRequest > 0) {
             viewModel.clearQuery()
+            focusBrowseSearch = false
             mode = OverlayMode.Search
         }
     }
 
     BackHandler(enabled = mode != OverlayMode.Rest) {
-        viewModel.clearQuery()
-        menuFor = null
-        mode = OverlayMode.Rest
+        // The keyboard takes the first Back, then the next one puts the stone back.
+        if (imeVisible) {
+            keyboard?.hide()
+            focusManager.clearFocus()
+        } else {
+            closeOverlay()
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -124,11 +144,7 @@ fun LauncherOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(HaoTheme.colors.paper.copy(alpha = 0.28f))
-                    .clickable {
-                        viewModel.clearQuery()
-                        menuFor = null
-                        mode = OverlayMode.Rest
-                    },
+                    .clickable { closeOverlay() },
             )
         }
 
@@ -138,6 +154,7 @@ fun LauncherOverlay(
                 icons = viewModel.icons,
                 onTap = {
                     viewModel.clearQuery()
+                    focusBrowseSearch = true
                     mode = OverlayMode.Browse
                 },
                 onOpen = { viewModel.open(it) },
@@ -150,9 +167,11 @@ fun LauncherOverlay(
                 modifier = Modifier.align(Alignment.Center),
                 state = state,
                 menuFor = menuFor,
+                focusSearch = focusBrowseSearch,
                 onMenu = { menuFor = it },
                 onOpen = {
                     viewModel.open(it)
+                    focusBrowseSearch = false
                     mode = OverlayMode.Rest
                 },
                 onFavourite = viewModel::toggleFavourite,
@@ -174,6 +193,7 @@ fun LauncherOverlay(
                 onQuery = viewModel::onQueryChange,
                 onOpen = {
                     viewModel.open(it)
+                    focusBrowseSearch = false
                     mode = OverlayMode.Rest
                 },
             )
@@ -187,6 +207,7 @@ private fun BrowsePanel(
     modifier: Modifier = Modifier,
     state: LauncherUiState,
     menuFor: LauncherApp?,
+    focusSearch: Boolean,
     onMenu: (LauncherApp?) -> Unit,
     onOpen: (LauncherApp) -> Unit,
     onFavourite: (LauncherApp) -> Unit,
@@ -214,7 +235,20 @@ private fun BrowsePanel(
             .padding(horizontal = HaoTheme.spacing.md, vertical = HaoTheme.spacing.md)
             .semantics { contentDescription = "App panel" },
     ) {
-        QuietSearch(value = state.query, onValueChange = onQuery)
+        val searchFocus = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(focusSearch) {
+            if (!focusSearch) return@LaunchedEffect
+            // The field has to be in the tree before the IME will attach on Android 12–15.
+            delay(120)
+            runCatching { searchFocus.requestFocus() }
+            keyboard?.show()
+        }
+        QuietSearch(
+            value = state.query,
+            onValueChange = onQuery,
+            modifier = Modifier.focusRequester(searchFocus),
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
