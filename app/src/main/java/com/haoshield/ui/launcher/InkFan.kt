@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.haoshield.data.launcher.InkIconCache
 import com.haoshield.data.launcher.stoneFill
 import com.haoshield.domain.launcher.FanGeometry
+import com.haoshield.domain.launcher.FanPanelLabel
 import com.haoshield.domain.launcher.PebblePlacement
 import com.haoshield.ui.theme.LocalHaoIsDark
 import com.haoshield.ui.theme.NotoSerif
@@ -69,6 +70,7 @@ fun InkFan(
     icons: InkIconCache,
     onTap: () -> Unit,
     onOpen: (LauncherApp) -> Unit,
+    onReadout: (FanSkyReadout) -> Unit = {},
 ) {
     val night = LocalHaoIsDark.current
     val density = LocalDensity.current
@@ -90,6 +92,7 @@ fun InkFan(
     var iconAlpha by remember { mutableFloatStateOf(0f) }
     var fadeFrom by remember { mutableFloatStateOf(0f) }
     var bitmaps by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    val lift = remember { Animatable(0f) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val navBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
@@ -122,6 +125,27 @@ fun InkFan(
             bitmaps = panels.associate { it.app.key to icons.cached(it.app, night, sizePx) }
                 .filterValues { it != null }
                 .mapValues { it.value!! }
+        }
+
+        LaunchedEffect(open, selected, shown, iconAlpha, fadeFrom, bitmaps) {
+            val current = panels.getOrNull(shown)
+            val prior = panels.getOrNull(previous)
+            onReadout(
+                FanSkyReadout(
+                    fanOpen = open || widths.any { it.value > 0.02f },
+                    label = current?.app?.label,
+                    icon = current?.app?.key?.let { bitmaps[it] },
+                    alpha = if (current != null) iconAlpha else 0f,
+                    previousLabel = prior?.app?.label,
+                    previousIcon = prior?.app?.key?.let { bitmaps[it] },
+                    previousAlpha = fadeFrom,
+                ),
+            )
+        }
+
+        LaunchedEffect(selected, reduced) {
+            val target = if (selected >= 0) 1f else 0f
+            if (reduced) lift.snapTo(target) else lift.animateTo(target, tween(120))
         }
 
         LaunchedEffect(selected) {
@@ -210,6 +234,9 @@ fun InkFan(
                     angles = FanGeometry.ribAngles(ribWidths),
                     panels = panels,
                     selected = selected,
+                    liftPx = with(density) {
+                        (if (constraints.maxHeight < 700.dp.toPx()) 3.5.dp else 6.dp).toPx()
+                    } * lift.value,
                     pivot = Offset(pivotX, pivotY),
                     scale = scale * density.density,
                     paper = paper,
@@ -240,22 +267,6 @@ fun InkFan(
                 }
             }
             drawGrass(Offset(pivotX, pivotY), scale * density.density, ink)
-            if (currentIcon != null && iconAlpha > 0f) {
-                val name = currentIcon.app.label
-                val layout = measurer.measure(
-                    name,
-                    TextStyle(fontFamily = NotoSerif, fontSize = 11.sp, fontWeight = FontWeight(520), color = ink.copy(alpha = iconAlpha)),
-                )
-                val textW = layout.size.width.toFloat()
-                val textH = layout.size.height.toFloat()
-                val top = pivotY - 38f * scale * density.density - textH / 2f
-                drawRect(
-                    color = (if (night) Color(0xFF1F231E) else Color(0xFFF5F3ED)).copy(alpha = 0.82f * iconAlpha),
-                    topLeft = Offset(pivotX - textW / 2f - 8f, top - 3f),
-                    size = androidx.compose.ui.geometry.Size(textW + 16f, textH + 6f),
-                )
-                drawText(layout, topLeft = Offset(pivotX - textW / 2f, top))
-            }
         }
 
         val hit = stoneR * 1.45f
@@ -324,6 +335,7 @@ private fun DrawScope.drawFan(
     angles: List<Float>,
     panels: List<LauncherApp>,
     selected: Int,
+    liftPx: Float,
     pivot: Offset,
     scale: Float,
     paper: Color,
@@ -339,25 +351,42 @@ private fun DrawScope.drawFan(
         val a0 = angles[i]
         val a1 = angles[i + 1]
         if (kotlin.math.abs(a0 - a1) < 0.4f) continue
-        val path = wedge(pivot, inner, radius, a1, a0)
+        val mid = (a0 + a1) / 2f
+        val shift = if (i == selected) liftPx else 0f
+        val lifted = liftPx > 0.4f
+        val panelPivot = Offset(
+            pivot.x + shift * cos(Math.toRadians(mid.toDouble())).toFloat(),
+            pivot.y - shift * sin(Math.toRadians(mid.toDouble())).toFloat(),
+        )
+        val path = wedge(panelPivot, inner, radius, a1, a0)
+        if (i == selected && lifted) {
+            val shadow = wedge(
+                Offset(panelPivot.x, panelPivot.y + 1.6f * scale),
+                inner,
+                radius,
+                a1,
+                a0,
+            )
+            drawPath(shadow, ink.copy(alpha = 0.16f))
+        }
         drawPath(path, paper)
         drawPath(path, shade.copy(alpha = 0.28f))
         if (selected >= 0 && i != selected) {
             drawPath(path, shade.copy(alpha = if (night) 0.30f else 0.22f))
         }
         if (i == selected) {
-            drawPath(path, if (night) Color(0xFFBEC8BA).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.85f))
+            drawPath(path, shade.copy(alpha = if (night) 0.34f else 0.20f))
         }
         val width = kotlin.math.abs(a0 - a1)
         val full = FanGeometry.SPAN / panels.size
         val fade = ((width / full - 0.68f) / 0.22f).coerceIn(0f, 1f)
         if (fade > 0f) {
             drawPanelLabel(
-                panels[i].app.label,
+                FanPanelLabel.of(panels[i].app.label),
                 i,
                 panels.size,
                 (a0 + a1) / 2f,
-                pivot,
+                panelPivot,
                 scale,
                 label.copy(alpha = fade * if (i == selected) 1f else 0.91f),
                 selected = i == selected,
@@ -387,7 +416,7 @@ private fun DrawScope.drawPanelLabel(
     selected: Boolean,
     measurer: androidx.compose.ui.text.TextMeasurer,
 ) {
-    val letters = name.uppercase().filter { !it.isWhitespace() }.ifEmpty { name.uppercase() }
+    val letters = name.ifEmpty { "?" }
     var size = 13.5f
     var step = 13.4f
     val outer = FanGeometry.RADIUS - 13f
