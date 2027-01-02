@@ -206,8 +206,10 @@ private fun DeskBand(writing: Boolean, inkDepth: Float, compact: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact) 58.dp else 74.dp)
-            .padding(top = 8.dp),
+            // Room above the brush for the typing lift and the rotated tip, so it
+            // never meets the question, including at a larger font scale.
+            .padding(top = WritingTable.BRUSH_CLEARANCE_DP.dp)
+            .height(if (compact) 58.dp else 74.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -225,7 +227,7 @@ private fun DeskBand(writing: Boolean, inkDepth: Float, compact: Boolean) {
             modifier = Modifier
                 .width(if (compact) 96.dp else 124.dp)
                 .height(if (compact) 46.dp else 62.dp)
-                .offset(y = (-6 * lift).dp)
+                .offset(y = (-WritingTable.BRUSH_LIFT_DP * lift).dp)
                 .rotate(-18f - 7f * lift),
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
@@ -374,4 +376,7 @@ private fun LakeLayer(drawable: Int, ink: androidx.compose.ui.graphics.Color) {
 
 internal object WritingTable {
     const val CONFIRM_MS = 1000
+    /** Space above the desk so the lifted, rotated brush tip stays clear of the question. */
+    const val BRUSH_CLEARANCE_DP = 20
+    const val BRUSH_LIFT_DP = 6
 }
