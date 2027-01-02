@@ -41,3 +41,7 @@ bring their own guides.
   has allowed Do Not Disturb access, and turns it back off when the practice ends, however it
   ends. A setting the person chose is never overwritten or undone.
 - The ambient sound pauses while a practice plays.
+- Reflections counts a practice only when a step reaches its natural end: the quiet stretch
+  runs out, or the recording finishes. Starting, stopping early, skipping and restarting do
+  not count. The five exercises done through count five. On the practice path the Practice
+  row says exercises; the Gong row still says sittings.

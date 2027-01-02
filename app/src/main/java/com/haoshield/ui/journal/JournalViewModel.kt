@@ -11,6 +11,7 @@ import com.haoshield.domain.model.JournalByDay
 import com.haoshield.domain.model.JournalEntry
 import com.haoshield.domain.model.JournalEntryType
 import com.haoshield.domain.model.WayIn
+import com.haoshield.domain.practice.PracticeCompletion
 import com.haoshield.domain.repository.DayActivityStore
 import com.haoshield.domain.repository.JournalRepository
 import com.haoshield.domain.repository.SettingsRepository
@@ -125,7 +126,7 @@ class JournalViewModel @Inject constructor(
         return listOf(
             DayFact("Reading", readingValue(day.readingMillis)),
             DayFact("Gong", sittingValue(day.gongCount)),
-            DayFact("Practice", sittingValue(day.practiceCount)),
+            DayFact("Practice", PracticeCompletion.practiceValue(day.practiceCount, falunDafa = true)),
         )
     }
 
@@ -155,7 +156,7 @@ class JournalViewModel @Inject constructor(
         return listOf(
             readingLine(day.readingMillis),
             gongLine(day.gongCount),
-            practiceLine(day.practiceCount),
+            PracticeCompletion.practiceLine(day.practiceCount, falunDafa = true),
         )
     }
 
@@ -169,12 +170,6 @@ class JournalViewModel @Inject constructor(
         0 -> "Gong · none yet"
         1 -> "Gong · 1 sitting"
         else -> "Gong · $count sittings"
-    }
-
-    private fun practiceLine(count: Int): String = when (count) {
-        0 -> "Practice · none yet"
-        1 -> "Practice · 1 sitting"
-        else -> "Practice · $count sittings"
     }
 
     private fun quietTimeLine(millis: Long, sessions: Int): String = when {
