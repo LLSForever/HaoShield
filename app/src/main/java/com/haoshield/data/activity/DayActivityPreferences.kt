@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.haoshield.domain.gong.SrtParticipation
 import com.haoshield.domain.model.DayActivities
 import com.haoshield.domain.model.DayActivity
 import com.haoshield.domain.repository.DayActivityStore
@@ -49,8 +50,52 @@ class DayActivityPreferences @Inject constructor(
             val today = today()
             val next = DayActivities.addGong(decode(preferences), epochDay(atMillis), today)
             preferences[KEY] = DayActivities.encode(next)
+            preferences[SRT_KEY] = SrtParticipation.encodeKeys(prunedSrtKeys(preferences, today))
         }
     }
+
+    override suspend fun countedSrtKeys(): Set<String> {
+        var keys = emptySet<String>()
+        dataStore.edit { preferences ->
+            val today = today()
+            keys = prunedSrtKeys(preferences, today)
+            preferences[SRT_KEY] = SrtParticipation.encodeKeys(keys)
+        }
+        return keys
+    }
+
+    override suspend fun rememberSrtKey(key: String) {
+        dataStore.edit { preferences ->
+            val today = today()
+            val next = prunedSrtKeys(preferences, today) + key
+            preferences[SRT_KEY] = SrtParticipation.encodeKeys(next)
+        }
+    }
+
+    override suspend fun addSrtGong(atMillis: Long, key: String): Boolean {
+        var added = false
+        dataStore.edit { preferences ->
+            val today = today()
+            val keys = prunedSrtKeys(preferences, today)
+            if (key in keys) {
+                preferences[SRT_KEY] = SrtParticipation.encodeKeys(keys)
+                return@edit
+            }
+            val next = DayActivities.addGong(decode(preferences), epochDay(atMillis), today)
+            preferences[KEY] = DayActivities.encode(next)
+            preferences[SRT_KEY] = SrtParticipation.encodeKeys(keys + key)
+            added = true
+        }
+        return added
+    }
+
+    private fun prunedSrtKeys(preferences: Preferences, today: Long): Set<String> =
+        SrtParticipation.pruneKeys(
+            SrtParticipation.decodeKeys(preferences[SRT_KEY]),
+            today,
+            zone,
+            DayActivities.KEEP_DAYS,
+        )
 
     override suspend fun addPractice(atMillis: Long) {
         dataStore.edit { preferences ->
@@ -83,5 +128,6 @@ class DayActivityPreferences @Inject constructor(
 
     private companion object {
         val KEY = stringPreferencesKey("days")
+        val SRT_KEY = stringPreferencesKey("srt_counted")
     }
 }

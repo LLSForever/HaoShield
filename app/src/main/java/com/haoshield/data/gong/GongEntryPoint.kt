@@ -2,6 +2,7 @@ package com.haoshield.data.gong
 
 import com.haoshield.domain.di.ApplicationScope
 import com.haoshield.domain.gong.GongScheduleStore
+import com.haoshield.domain.service.SessionManager
 import com.haoshield.domain.gong.GongStrikeModeStore
 import com.haoshield.domain.gong.GongVibrationStrengthStore
 import com.haoshield.domain.gong.GongWatchAlertsStore
@@ -31,6 +32,10 @@ interface GongEntryPoint {
     fun watchAlertsStore(): GongWatchAlertsStore
 
     fun vibrator(): GongStrikeVibrator
+
+    fun sessionManager(): SessionManager
+
+    fun srtParticipation(): SrtParticipationRecorder
 
     @ApplicationScope
     fun scope(): CoroutineScope

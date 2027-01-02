@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haoshield.data.audio.AmbientMusicPlayer
 import com.haoshield.data.gong.GongAlarmScheduler
+import com.haoshield.data.gong.GongPresence
 import com.haoshield.data.gong.GongRepository
-import com.haoshield.domain.repository.DayActivityStore
-import com.haoshield.domain.service.Clock
+import com.haoshield.data.gong.SrtParticipationRecorder
 import com.haoshield.domain.gong.GongExtraSitting
 import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRing
@@ -55,8 +55,8 @@ class GongTimerViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val repository: GongRepository,
     private val scheduler: GongAlarmScheduler,
-    private val dayActivity: DayActivityStore,
-    private val sessionClock: Clock,
+    private val presence: GongPresence,
+    private val srtParticipation: SrtParticipationRecorder,
     ambientMusicPlayer: AmbientMusicPlayer,
 ) : ViewModel() {
 
@@ -139,8 +139,17 @@ class GongTimerViewModel @Inject constructor(
         val chosen = uiState.value.chosen ?: return
         viewModelScope.launch {
             repository.startExtraSitting(chosen.id)
-            dayActivity.addGong(sessionClock.nowMillis())
+            srtParticipation.onManualPlay()
         }
+    }
+
+    fun onPageVisible() {
+        presence.pageVisible = true
+        viewModelScope.launch { srtParticipation.consider() }
+    }
+
+    fun onPageHidden() {
+        presence.pageVisible = false
     }
 
     fun onStop() {

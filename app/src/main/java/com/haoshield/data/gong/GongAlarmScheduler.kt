@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.haoshield.MainActivity
 import com.haoshield.domain.gong.GongPlanner
 import com.haoshield.domain.gong.GongRing
 import com.haoshield.domain.gong.GongScheduleStore
@@ -76,11 +75,11 @@ class GongAlarmScheduler @Inject constructor(
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    /** What tapping the alarm mark in the shade opens: the app. */
+    /** What tapping the alarm mark in the shade opens: the Gong page. */
     private fun showIntent(): PendingIntent = PendingIntent.getActivity(
         context,
         REQUEST_SHOW,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        GongNotifications.gongOpenIntent(context),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

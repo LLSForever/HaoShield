@@ -84,6 +84,8 @@ abstract class HaoShieldActivity : ComponentActivity() {
 
     @Inject lateinit var devNotesRepository: DevNotesRepository
 
+    @Inject lateinit var gongPresence: com.haoshield.data.gong.GongPresence
+
     private val pinAttemptTracker
         get() = stayOnProtectionRuntime.pinAttemptTracker
 
@@ -109,6 +111,9 @@ abstract class HaoShieldActivity : ComponentActivity() {
     // Set when the Dev notes launcher shortcut opened us. Ignored unless the feature is enabled.
     private val pendingDevNote = mutableStateOf(false)
 
+    // Set when a gong notice or the alarm mark asks to open the Gong page.
+    private val pendingOpenGong = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -119,12 +124,14 @@ abstract class HaoShieldActivity : ComponentActivity() {
         pendingOpenPractice.value = intent?.getBooleanExtra(MainActivity.EXTRA_OPEN_PRACTICE, false) == true
         pendingShieldPayload.value = shieldPayloadFrom(intent)
         pendingDevNote.value = intent?.getBooleanExtra(MainActivity.EXTRA_DEV_NOTE, false) == true
+        pendingOpenGong.value = intent?.getBooleanExtra(MainActivity.EXTRA_OPEN_GONG, false) == true
         // Consume them so a later configuration-change recreate doesn't re-navigate or re-scan.
         intent?.removeExtra(MainActivity.EXTRA_UNBLOCK_PACKAGE)
         intent?.removeExtra(MainActivity.EXTRA_OPEN_SESSION)
         intent?.removeExtra(MainActivity.EXTRA_START_PROTECTED_TIME)
         intent?.removeExtra(MainActivity.EXTRA_OPEN_PRACTICE)
         intent?.removeExtra(MainActivity.EXTRA_DEV_NOTE)
+        intent?.removeExtra(MainActivity.EXTRA_OPEN_GONG)
         intent?.data = null
         observeScreenPinning()
         setContent {
@@ -295,6 +302,21 @@ abstract class HaoShieldActivity : ComponentActivity() {
                     }
                 }
 
+                // A gong notice opens the Gong page, including from a cold start. The page is
+                // inside this activity, so a pinned protected session stays pinned.
+                val openGong = pendingOpenGong.value
+                LaunchedEffect(openGong) {
+                    if (openGong) {
+                        if (seen) {
+                            navController.navigate(Route.Gong.path) {
+                                popUpTo(Route.Home.path) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        }
+                        pendingOpenGong.value = false
+                    }
+                }
+
                 val openDevNote = pendingDevNote.value
                 val devNotesReady by devNotesRepository.ready.collectAsStateWithLifecycle()
                 val devNotesEnabled by devNotesRepository.enabled.collectAsStateWithLifecycle()
@@ -319,12 +341,14 @@ abstract class HaoShieldActivity : ComponentActivity() {
         pendingOpenPractice.value = intent.getBooleanExtra(MainActivity.EXTRA_OPEN_PRACTICE, false)
         pendingShieldPayload.value = shieldPayloadFrom(intent)
         pendingDevNote.value = intent.getBooleanExtra(MainActivity.EXTRA_DEV_NOTE, false)
+        pendingOpenGong.value = intent.getBooleanExtra(MainActivity.EXTRA_OPEN_GONG, false)
         if (isHomeScreen && intent.hasCategory(Intent.CATEGORY_HOME)) pendingReturnHome.value = true
         intent.removeExtra(MainActivity.EXTRA_UNBLOCK_PACKAGE)
         intent.removeExtra(MainActivity.EXTRA_OPEN_SESSION)
         intent.removeExtra(MainActivity.EXTRA_START_PROTECTED_TIME)
         intent.removeExtra(MainActivity.EXTRA_OPEN_PRACTICE)
         intent.removeExtra(MainActivity.EXTRA_DEV_NOTE)
+        intent.removeExtra(MainActivity.EXTRA_OPEN_GONG)
         intent.data = null
     }
 
@@ -388,6 +412,7 @@ abstract class HaoShieldActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        gongPresence.onActivityResumed()
         if (nfcManager.isNfcAvailable() && nfcManager.isNfcEnabled()) {
             nfcManager.enableForegroundReader(
                 activity = this,
@@ -400,6 +425,7 @@ abstract class HaoShieldActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        gongPresence.onActivityPaused()
         nfcManager.disableForegroundReader(this)
         super.onPause()
     }
