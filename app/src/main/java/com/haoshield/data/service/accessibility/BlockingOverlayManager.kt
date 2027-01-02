@@ -8,11 +8,15 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.Button
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.haoshield.R
 import com.haoshield.data.local.SettingsPreferencesDataStore
 import com.haoshield.domain.Hao
@@ -36,6 +40,8 @@ class BlockingOverlayManager @Inject constructor(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var revealUnblock: Runnable? = null
     private var settleBreath: Runnable? = null
+    private var pendingStepAway: (() -> Unit)? = null
+    private var melting = false
 
     // Whether the cached view is currently attached to the window manager.
     private var attached: Boolean = false
@@ -127,8 +133,17 @@ class BlockingOverlayManager @Inject constructor(
             // Hard block and a session block have no pause: the question is already settled.
             showSettled(view, unblock, animate = false)
         }
-        view.findViewById<TextView>(R.id.overlay_step_away_action)
-            .setOnClickListener { onStepAway() }
+        val step = view.findViewById<TextView>(R.id.overlay_step_away_action)
+        step.animate().cancel()
+        step.alpha = 1f
+        step.translationY = 0f
+        step.scaleY = 1f
+        melting = false
+        pendingStepAway = null
+        view.findViewById<LakeSceneView>(R.id.overlay_lake).resetMelt()
+        step.setOnClickListener { tap ->
+            beginMelt(view, tap, onStepAway)
+        }
         // Outside a session (a site resting for set hours or a spent allowance) there is no
         // session to return to. The view is reused, so its visibility is set every time.
         view.findViewById<TextView>(R.id.overlay_open_session_action).apply {
@@ -142,15 +157,55 @@ class BlockingOverlayManager @Inject constructor(
 
     fun hide() {
         cancelUnblockPause()
+        // A dismiss in the middle of the melt still has to leave, or the boundary would
+        // vanish and the blocked app would stay in front.
+        finishStepAway()
+        overlayView?.findViewById<LakeSceneView>(R.id.overlay_lake)?.pauseMotion()
         if (!attached) return
         overlayView?.let { view -> runCatching { windowManager.removeView(view) } }
         attached = false
     }
 
+    private fun beginMelt(view: View, step: View, onStepAway: () -> Unit) {
+        if (melting) return
+        melting = true
+        pendingStepAway = onStepAway
+        step.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val lake = view.findViewById<LakeSceneView>(R.id.overlay_lake)
+        val reduce = reduceMotion()
+        val x = step.x + step.width / 2f
+        val y = step.y + step.height / 2f
+        if (!reduce) {
+            step.animate()
+                .alpha(0f)
+                .scaleY(0.72f)
+                .translationY(10f * view.resources.displayMetrics.density)
+                .setDuration(LakeSceneView.MELT_MS)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .start()
+        } else {
+            step.animate().alpha(0f).setDuration(180L).start()
+        }
+        lake.playMelt(x, y, reduce) {
+            if (reduce) {
+                mainHandler.postDelayed({ finishStepAway() }, 180L)
+            } else {
+                finishStepAway()
+            }
+        }
+    }
+
+    private fun finishStepAway() {
+        val action = pendingStepAway ?: return
+        pendingStepAway = null
+        melting = false
+        action()
+    }
+
     private fun beginBreath(view: View, unblock: TextView) {
         val breathLabel = view.findViewById<TextView>(R.id.overlay_breath_label)
         val settled = view.findViewById<View>(R.id.overlay_settled)
-        val strokes = view.findViewById<BreathStrokesView>(R.id.overlay_breath_strokes)
+        val lake = view.findViewById<LakeSceneView>(R.id.overlay_lake)
         val reduceMotion = reduceMotion()
 
         settled.animate().cancel()
@@ -161,7 +216,7 @@ class BlockingOverlayManager @Inject constructor(
         breathLabel.alpha = 1f
         unblock.visibility = View.INVISIBLE
         unblock.isClickable = false
-        strokes.play(Hao.BREATH_MILLIS.toLong(), reduceMotion)
+        lake.beginBreath(Hao.BREATH_MILLIS.toLong(), reduceMotion)
 
         val settle = Runnable { showSettled(view, unblock, animate = true) }
         settleBreath = settle
@@ -172,8 +227,8 @@ class BlockingOverlayManager @Inject constructor(
     private fun showSettled(view: View, unblock: TextView, animate: Boolean) {
         val breathLabel = view.findViewById<TextView>(R.id.overlay_breath_label)
         val settled = view.findViewById<View>(R.id.overlay_settled)
-        val strokes = view.findViewById<BreathStrokesView>(R.id.overlay_breath_strokes)
-        strokes.settle()
+        val lake = view.findViewById<LakeSceneView>(R.id.overlay_lake)
+        if (animate) lake.settle(reduceMotion()) else lake.showSettledStill(reduceMotion())
         unblock.visibility = View.VISIBLE
         unblock.isClickable = true
 
@@ -211,7 +266,7 @@ class BlockingOverlayManager @Inject constructor(
         settleBreath?.let { mainHandler.removeCallbacks(it) }
         settleBreath = null
         overlayView?.let { view ->
-            view.findViewById<BreathStrokesView>(R.id.overlay_breath_strokes)?.cancel()
+            view.findViewById<LakeSceneView>(R.id.overlay_lake)?.pauseMotion()
             view.findViewById<View>(R.id.overlay_breath_label)?.animate()?.cancel()
             view.findViewById<View>(R.id.overlay_settled)?.animate()?.cancel()
         }
@@ -245,10 +300,27 @@ class BlockingOverlayManager @Inject constructor(
         val themedContext = context.createConfigurationContext(configuration)
         val view = LayoutInflater.from(themedContext)
             .inflate(R.layout.view_blocking_overlay, null)
+        dressOverlay(view, themedContext)
 
         overlayView = view
         overlayIsDark = dark
         return view
+    }
+
+    private fun dressOverlay(view: View, themedContext: Context) {
+        val ink = ContextCompat.getColor(themedContext, R.color.hao_ink)
+        val paper = ContextCompat.getColor(themedContext, R.color.hao_paper)
+        view.findViewById<TextView>(R.id.overlay_step_away_action).apply {
+            background = StepAwayWashDrawable(ink)
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            }
+        }
+        view.findViewById<TextView>(R.id.overlay_unblock_action).background = WaterClearingDrawable(paper)
+        view.findViewById<TextView>(R.id.overlay_breath_label).background = WaterClearingDrawable(paper)
     }
 
     private fun resolveDark(): Boolean = when (themePreference) {
