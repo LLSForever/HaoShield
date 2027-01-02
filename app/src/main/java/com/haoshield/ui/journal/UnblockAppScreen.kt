@@ -11,19 +11,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,7 +66,9 @@ import com.haoshield.ui.components.HaoPrimaryButton
 import com.haoshield.ui.theme.HaoTheme
 import com.haoshield.ui.theme.LocalHaoIsDark
 import com.haoshield.ui.theme.NotoSerif
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun UnblockAppScreen(
     onComplete: () -> Unit,
@@ -100,10 +109,21 @@ fun UnblockAppScreen(
         onComplete()
     }
 
-    val density = LocalDensity.current
-    val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
+    val keyboardOpen = WindowInsets.isImeVisible
+    val keyboardSheet = (
+        WritingTable.SHEET_MIN_KEYBOARD_DP * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+        ).dp
     val writing = uiState.intentionNote.isNotBlank()
     val inkDepth = (uiState.intentionNote.trim().length / 48f).coerceIn(0f, 1f)
+    val sheetBring = remember { BringIntoViewRequester() }
+    val scroll = rememberScrollState()
+    var sheetFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(sheetFocused, keyboardOpen) {
+        if (sheetFocused && keyboardOpen) {
+            delay(80)
+            sheetBring.bringIntoView()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -119,6 +139,12 @@ fun UnblockAppScreen(
                 .padding(horizontal = HaoTheme.spacing.screenH)
                 .alpha(if (reduceMotion && confirming) 1f - confirm.value else 1f),
         ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(if (keyboardOpen) Modifier.verticalScroll(scroll) else Modifier),
+            ) {
             HaoBackLink(onClick = onCancel, label = "Cancel")
 
             Text(
@@ -133,14 +159,14 @@ fun UnblockAppScreen(
 
             Text(
                 text = uiState.appLabel,
-                modifier = Modifier.padding(top = 4.dp),
-                style = HaoTheme.type.display.copy(fontSize = if (keyboardOpen) 28.sp else 32.sp),
+                modifier = Modifier.padding(top = if (keyboardOpen) 2.dp else 4.dp),
+                style = HaoTheme.type.display.copy(fontSize = if (keyboardOpen) 24.sp else 32.sp),
                 color = HaoTheme.colors.ink,
             )
 
             Text(
                 text = question,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = if (keyboardOpen) 4.dp else 8.dp),
                 style = HaoTheme.type.body,
                 color = HaoTheme.colors.inkSoft,
             )
@@ -158,10 +184,22 @@ fun UnblockAppScreen(
                 enabled = uiState.canUnblock && !uiState.isSubmitting && !confirming,
                 dark = dark,
                 confirm = if (confirming && !reduceMotion) confirm.value else 0f,
+                compact = keyboardOpen,
+                onFocusChanged = { sheetFocused = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .bringIntoViewRequester(sheetBring)
+                    .then(
+                        if (keyboardOpen) {
+                            // A bounded height, so the paper is not measured as infinitely tall
+                            // inside the scroll, and the field can keep the caret in view.
+                            Modifier.height(keyboardSheet)
+                        } else {
+                            Modifier.weight(1f)
+                        },
+                    ),
             )
+            }
 
             Text(
                 text = "This unblock lasts ${UnblockPolicy.windowMinutes} minutes, then the boundary " +
@@ -208,30 +246,32 @@ private fun DeskBand(writing: Boolean, inkDepth: Float, compact: Boolean) {
             .fillMaxWidth()
             // Room above the brush for the typing lift and the rotated tip, so it
             // never meets the question, including at a larger font scale.
-            .padding(top = WritingTable.BRUSH_CLEARANCE_DP.dp)
-            .height(if (compact) 58.dp else 74.dp),
+            .padding(top = if (compact) 4.dp else WritingTable.BRUSH_CLEARANCE_DP.dp)
+            .height(if (compact) 28.dp else 74.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             painter = painterResource(R.drawable.writing_inkstone_ink),
             contentDescription = null,
             modifier = Modifier
-                .size(if (compact) 40.dp else 52.dp)
-                .alpha(0.72f + 0.28f * inkDepth),
+                .size(if (compact) 22.dp else 52.dp)
+                .alpha(if (compact) 0.55f else 0.72f + 0.28f * inkDepth),
             colorFilter = ColorFilter.tint(HaoTheme.colors.ink),
         )
-        Spacer(Modifier.width(18.dp))
-        Image(
-            painter = painterResource(R.drawable.writing_brush),
-            contentDescription = null,
-            modifier = Modifier
-                .width(if (compact) 96.dp else 124.dp)
-                .height(if (compact) 46.dp else 62.dp)
-                .offset(y = (-WritingTable.BRUSH_LIFT_DP * lift).dp)
-                .rotate(-18f - 7f * lift),
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
-        )
+        if (!compact) {
+            Spacer(Modifier.width(18.dp))
+            Image(
+                painter = painterResource(R.drawable.writing_brush),
+                contentDescription = null,
+                modifier = Modifier
+                    .width(124.dp)
+                    .height(62.dp)
+                    .offset(y = (-WritingTable.BRUSH_LIFT_DP * lift).dp)
+                    .rotate(-18f - 7f * lift),
+                contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(HaoTheme.colors.inkSoft),
+            )
+        }
     }
 }
 
@@ -243,10 +283,13 @@ private fun WritingSheet(
     enabled: Boolean,
     dark: Boolean,
     confirm: Float,
+    compact: Boolean,
+    onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val paper = if (dark) R.drawable.writing_paper_dusk else R.drawable.writing_paper
     val roll = (confirm / 0.7f).coerceIn(0f, 1f)
+    val padV = if (compact) 12.dp else 20.dp
     Box(
         modifier = modifier
             .padding(top = 4.dp)
@@ -278,7 +321,8 @@ private fun WritingSheet(
             cursorBrush = SolidColor(HaoTheme.colors.ink),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 20.dp)
+                .padding(horizontal = 22.dp, vertical = padV)
+                .onFocusChanged { onFocusChanged(it.isFocused) }
                 .semantics { contentDescription = question },
             decorationBox = { inner ->
                 Box {
@@ -379,4 +423,6 @@ internal object WritingTable {
     /** Space above the desk so the lifted, rotated brush tip stays clear of the question. */
     const val BRUSH_CLEARANCE_DP = 20
     const val BRUSH_LIFT_DP = 6
+    /** While the keyboard is up, the paper stays tall enough for a few lines of ink. */
+    const val SHEET_MIN_KEYBOARD_DP = 156
 }
