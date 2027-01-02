@@ -29,7 +29,8 @@
             android:textColor="@color/hao_ink"
             android:textSize="56sp" />
 
-        <!-- The lighter engraved temple bell. Decorative. Strokes sit over it during the breath. -->
+        <!-- The lighter engraved temple bell. Decorative. Its ground is transparent, so the
+             ink tint sits on the paper with no square edge. Strokes sit over it during the breath. -->
         <FrameLayout
             android:layout_width="220dp"
             android:layout_height="132dp"
@@ -43,8 +44,10 @@
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
+                android:background="@android:color/transparent"
                 android:src="@drawable/ill_overlay_bell"
-                android:tint="@color/hao_ink" />
+                android:tint="@color/hao_ink"
+                android:tintMode="src_in" />
 
             <com.haoshield.data.service.accessibility.BreathStrokesView
                 android:id="@+id/overlay_breath_strokes"
